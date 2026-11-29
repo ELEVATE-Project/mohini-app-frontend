@@ -61,8 +61,9 @@ import useVoiceRecord, { default_wave_surfer_config } from "../interview-text-vo
 import WaveSurferPlayer from "../interview-text-voice/voice-player"
 import { apiClient } from "../../api/client"
 import CustomFormData from "../../components/Form/FormData"
-import MultipleChoiceQuestions from "../../components/MultipleChoiceQuestions/MultipleChoiceQuestions"
-import { isMCQEligible, extractMCQQuestionText } from "../../utils/mcqUtils"
+import LoggedInChatSidebar from "../../components/LoggedInChatSidebar"
+import { clearAllFlowTokens } from "../../auth/flowTokenStore"
+import { buildWrapperProfileUrl } from "../../auth/wrapperUrl"
 
 const cookies = new Cookies()
 
@@ -122,11 +123,6 @@ const DynamicVoiceChat = ({ type = "" }) => {
   const [trigger, setTrigger] = useState(false)
   const [triggerDownload, setTriggerDownload] = useState(false)
   const [stepMetadata, setStepMetadata] = useState([])
-  const [activeOperationType, setActiveOperationType] = useState(null)
-  const [activeValidations, setActiveValidations] = useState(null)
-  const [activeBotMessage, setActiveBotMessage] = useState("")
-  const [mcqSubmissionError, setMcqSubmissionError] = useState("")
-  const isSubmittingMcqRef = useRef(false)
 
   // ========== useSelector Hooks ==========
   const [chatHistory, setChatHistory, removeChatHistory, getChatHistory] = useSmartChatStorage()
@@ -184,6 +180,12 @@ const DynamicVoiceChat = ({ type = "" }) => {
   // ========= success callbacks ==========
 
   const redirectedRef = useRef(false)
+
+
+  // True when the flow ended without a closing bot message. Happens when the backend auto-fills the
+  // last question(s) from the logged-in user's profile: it then sends the usual end signal with an
+  // empty message, so no bot message ever reaches chatHistory. Used by the completion popup below.
+  const [completedWithoutBotMessage, setCompletedWithoutBotMessage] = useState(false)
 
 
   const {
@@ -317,13 +319,6 @@ const DynamicVoiceChat = ({ type = "" }) => {
   }, [sessionId, profileToUse, projectIdStore, searchParams, taskId, accessToken, chatLanguage, activeFlowRoute, ipFetched, activeFlowInfo])
 
   const onWebSocketMessage = useCallback(event => {
-    // LLM websocket path active: ensure MCQ is not visible
-    if (activeOperationType !== STATE_MACHINE_OPERATION_TYPE.LLM) {
-      setActiveOperationType(STATE_MACHINE_OPERATION_TYPE.LLM)
-      setActiveValidations(null)
-      setActiveBotMessage("")
-    }
-
     const data = JSON.parse(event.data)
     const message = data["text"]
     if (message.source === "bot") {
@@ -339,7 +334,12 @@ const DynamicVoiceChat = ({ type = "" }) => {
           if (message.finish_reason === FINISH_REASON_SOCKET && message?.audio_s3_url) {
             lastSentence.audio_s3_url = message.audio_s3_url
           }
-        } else {
+        } else if(message?.msg) {
+           // Only start a new bot bubble when there is text. The end-of-flow signal sent after the
+          // backend auto-fills the final question(s) from the user's profile has an empty msg; pushing
+          // it would show an empty bubble and send an empty string to TTS. The append branch above is
+          // deliberately left unguarded: normal streams end with an empty chunk that still carries
+          // finish_reason / audio_s3_url for the current bubble.
           updatedSentences.push({
             message: message?.msg || "",
             source: "bot",
@@ -348,6 +348,11 @@ const DynamicVoiceChat = ({ type = "" }) => {
             audio_s3_url: message.finish_reason === FINISH_REASON_SOCKET ? message?.audio_s3_url : undefined,
           })
           lastBotMessageIndex.current = updatedSentences.length - 1
+        } else if (message.finish_reason === FINISH_REASON_SOCKET) {
+          // Empty final message with no bot bubble in progress: the flow ended without a closing
+          // message (see completedWithoutBotMessage). Setting the same value twice is harmless if
+          // React re-runs this updater.
+          setCompletedWithoutBotMessage(true)
         }
         return updatedSentences
       })
@@ -377,11 +382,6 @@ const DynamicVoiceChat = ({ type = "" }) => {
 
   const isShikshalokamPublicType = true
   const shouldShowChatHistoryFeature = true
-
-  const shouldShowMCQ = isMCQEligible({
-    operation_type: activeOperationType,
-    validations: activeValidations,
-  })
 
   // ========== useMemo Hooks ==========
 
@@ -504,7 +504,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
 
       let updatePayload = {
         id: storyData?.id,
-        access_token: accessToken,
+        // access_token: accessToken,
         session: sessionId,
         flow,
       }
@@ -537,25 +537,25 @@ const DynamicVoiceChat = ({ type = "" }) => {
       /**
        * * Navigation handled differently if authenticated user
        */
-      if (accessToken) {
-        await updateReflectionStatusApi(projectId, "completed", sessionFlowName.SsoFlow, accessToken)
-        console.log("clearing storage")
-        clearFromStorage()
-        console.log("History length:", window.history.length)
-        console.log("Can go back 1?", window.history.length > 1)
-        console.log("Can go back 3?", window.history.length > 3)
-        setSsoNavigationTriggered(true)
-        const message = { type: "MItra", name: "MItra" }
-        setTimeout(() => {
-          window.postMessage(message, "*")
-          console.log("Postmessage called")
-        }, 500)
+      // if (accessToken) {
+      //   await updateReflectionStatusApi(projectId, "completed", sessionFlowName.SsoFlow, accessToken)
+      //   console.log("clearing storage")
+      //   clearFromStorage()
+      //   console.log("History length:", window.history.length)
+      //   console.log("Can go back 1?", window.history.length > 1)
+      //   console.log("Can go back 3?", window.history.length > 3)
+      //   setSsoNavigationTriggered(true)
+      //   const message = { type: "MItra", name: "MItra" }
+      //   setTimeout(() => {
+      //     window.postMessage(message, "*")
+      //     console.log("Postmessage called")
+      //   }, 500)
 
-        console.log("navigating from the condtion to -3")
-        navigate(-3, { replace: true })
-      }
-      setEditorCopyChanges(extractTextBlocks(result.formatted_content))
-      setIsModalOpen(false)
+      //   console.log("navigating from the condtion to -3")
+      //   navigate(-3, { replace: true })
+      // }
+      // setEditorCopyChanges(extractTextBlocks(result.formatted_content))
+      // setIsModalOpen(false)
     } catch (error) {
       console.error("Saving failed: ", error)
       if (accessToken) {
@@ -670,8 +670,6 @@ const DynamicVoiceChat = ({ type = "" }) => {
       event.stopPropagation()
     }
 
-    if (isSubmittingMcqRef.current || isFetchingData) return
-
     setLlmError("")
     handleOnStopSpeaking()
     setIsChatVisible(true)
@@ -688,7 +686,6 @@ const DynamicVoiceChat = ({ type = "" }) => {
 
     // NON_LLM HTTP path: skip WebSocket for data-collection steps
     if (isNonLlmStep(strandStep || 1)) {
-      setIsFetchingData(true)
       try {
         const res = await postNonLlmChat({
           session: sessionId,
@@ -696,7 +693,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
           message: textMessage,
           language: chatLanguage,
           flow_name: activeFlowRoute,
-          company_bot: companyBotData?.results?.[0]?.id || 71,
+          company_bot: companyBotData.results[0].id,
           asr_audio: asrAudio && asrAudio.length > 0 ? asrAudio.join(',') : null
         })
 
@@ -722,21 +719,16 @@ const DynamicVoiceChat = ({ type = "" }) => {
           setStrandStep(res.step)
         }
 
-        if (isMCQEligible(res)) {
-          setActiveOperationType(STATE_MACHINE_OPERATION_TYPE.NON_LLM)
-          setActiveValidations(res.validations)
-          setActiveBotMessage(extractMCQQuestionText(res))
-        } else {
-          setActiveOperationType(res?.operation_type || null)
-          setActiveValidations(null)
-          setActiveBotMessage("")
-        }
-
         if (res?.is_complete) {
           setStrandStep(stateMachineLength)
           setIsStreamingComplete(true)
+           // Completed with no closing question: the backend auto-filled the last step(s) from the
+          // user's profile, so the popup can't wait for a bot message in chatHistory.
+          if (!botMsg) {
+            setCompletedWithoutBotMessage(true)
+          }
         }
-        if (res?.operation_type === STATE_MACHINE_OPERATION_TYPE.LLM) {
+        if (res?.operation_type === "llm") {
           // Next step is LLM — open WebSocket to continue
           connectToWebSocket()
           sendSocketMessage({
@@ -757,8 +749,6 @@ const DynamicVoiceChat = ({ type = "" }) => {
       } catch (err) {
         console.error("NON_LLM HTTP send failed:", err)
         setLlmError("Failed to send message. Please try again.")
-      } finally {
-        setIsFetchingData(false)
       }
 
       setAsrAudio([])
@@ -931,153 +921,6 @@ const DynamicVoiceChat = ({ type = "" }) => {
     }
   }, [])
 
-  // Clear MCQ state when switching flows or child flows
-  useEffect(() => {
-    setActiveOperationType(null)
-    setActiveValidations(null)
-    setActiveBotMessage("")
-    setMcqSubmissionError("")
-  }, [activeFlowRoute, selectedChildFlowRoute])
-
-  const handleMcqSubmit = useCallback(
-    async (selectedChoices, messageText) => {
-      if (!messageText || isSubmittingMcqRef.current || isFetchingData) return
-
-      // Validate selection constraints against activeValidations config
-      const minChoices = activeValidations?.config?.min_choices ?? 1
-      const maxChoices = activeValidations?.config?.max_choices ?? 1
-      const count = Array.isArray(selectedChoices) ? selectedChoices.length : 1
-      if (count < minChoices || count > maxChoices) {
-        return
-      }
-
-      isSubmittingMcqRef.current = true
-      setIsFetchingData(true)
-      setMcqSubmissionError("")
-      handleOnStopSpeaking()
-      setIsChatVisible(true)
-      setShowHomepage(false)
-      setIsMute(true)
-      if (audioRef.current) {
-        audioRef.current.pause()
-        audioRef.current.currentTime = 0
-      }
-
-      // Display the selected answer label in chat history (unreceived until success)
-      handleMessagesForUser(messageText)
-
-      // Extract the choice key(s) to submit to backend API contract
-      const submissionValue = Array.isArray(selectedChoices)
-        ? selectedChoices.map(c => c.key || c).join(", ")
-        : (selectedChoices?.key || messageText)
-
-      try {
-        const res = await postNonLlmChat({
-          session: sessionId,
-          profile_id: profileToUse,
-          message: submissionValue,
-          language: chatLanguage,
-          flow_name: activeFlowRoute,
-          company_bot: companyBotData?.results?.[0]?.id || 71,
-          asr_audio: null,
-        })
-
-        // On success: mark user message as received
-        const chat_history_after_send = getChatHistory()
-        const updated_chat_history_after_send = chat_history_after_send.map(chat => {
-          if (!chat.received && chat.msg === messageText) {
-            return { ...chat, received: true }
-          }
-          return chat
-        })
-        setChatHistory(updated_chat_history_after_send)
-
-        const botMsg = res?.translated_bot_message || res?.bot_message
-        if (botMsg) {
-          setSentences(prev => [...prev, { message: botMsg, source: "bot", isNarrated: false, id: Date.now(), audio_s3_url: res?.audio_s3_url }])
-          handleMessagesForBot(botMsg, res?.audio_s3_url)
-        }
-
-        if (res?.step !== undefined) {
-          setStrandStep(res.step)
-        }
-
-        // Apply exact visibility condition to subsequent response
-        if (isMCQEligible(res)) {
-          setActiveOperationType(STATE_MACHINE_OPERATION_TYPE.NON_LLM)
-          setActiveValidations(res.validations)
-          setActiveBotMessage(extractMCQQuestionText(res))
-        } else {
-          setActiveOperationType(res?.operation_type || null)
-          setActiveValidations(null)
-          setActiveBotMessage("")
-        }
-
-        setMcqSubmissionError("")
-
-        if (res?.is_complete) {
-          setStrandStep(stateMachineLength)
-          setIsStreamingComplete(true)
-        }
-
-        if (res?.operation_type === STATE_MACHINE_OPERATION_TYPE.LLM) {
-          // Next step is LLM — open WebSocket to continue
-          connectToWebSocket()
-          sendSocketMessage({
-            type: "authenticate",
-            sessionid: sessionId,
-            profileid: profileToUse,
-            projectid: projectIdStore || searchParams.get("projectId") || "",
-            taskid: searchParams.get("taskId") || taskId,
-            access_token: accessToken,
-            route: chatLanguage,
-            bot_route: activeFlowInfo.bot_route,
-            flow_name: activeFlowRoute,
-            address: { ipCity, ipState, ipZipCode },
-          })
-        }
-      } catch (err) {
-        console.warn("postNonLlmChat after MCQ selection:", err)
-        // Retain question and validations so user can retry
-        setMcqSubmissionError("Failed to submit response. Please try again.")
-        // Do not mark rejected answer as received; remove the unreceived message from chat history
-        const chat_history_after_send = getChatHistory()
-        const cleanedHistory = chat_history_after_send.filter(chat => !(chat.msg === messageText && !chat.received))
-        setChatHistory(cleanedHistory)
-      } finally {
-        isSubmittingMcqRef.current = false
-        setIsFetchingData(false)
-      }
-
-      handleScrollToView()
-    },
-    [
-      activeValidations,
-      isFetchingData,
-      strandStep,
-      sessionId,
-      profileToUse,
-      chatLanguage,
-      activeFlowRoute,
-      companyBotData,
-      stateMachineLength,
-      connectToWebSocket,
-      sendSocketMessage,
-      projectIdStore,
-      searchParams,
-      taskId,
-      accessToken,
-      activeFlowInfo,
-      ipCity,
-      ipState,
-      ipZipCode,
-      handleMessagesForUser,
-      getChatHistory,
-      setChatHistory,
-      handleMessagesForBot,
-    ]
-  )
-
   useEffect(() => {
     if (!isFlowInfoError) return
 
@@ -1184,48 +1027,9 @@ const DynamicVoiceChat = ({ type = "" }) => {
       setIntroMessage(message)
     }
 
-    if (introMessageData?.state_machine_steps?.length > 0 && stepMetadata.length === 0) {
-      setStepMetadata(introMessageData.state_machine_steps)
-    }
-
-    // Initialize or clear MCQ state based on actual API response
-    if (isMCQEligible(introMessageData)) {
-      const hasUserMessages = Array.isArray(chatHistory) && chatHistory.some(msg => msg?.source === "user")
-      if (!hasUserMessages) {
-        setActiveOperationType(STATE_MACHINE_OPERATION_TYPE.NON_LLM)
-        setActiveValidations(introMessageData.validations)
-        setActiveBotMessage(extractMCQQuestionText(introMessageData))
-      }
-    } else {
-      setActiveOperationType(introMessageData?.operation_type || null)
-      setActiveValidations(null)
-      setActiveBotMessage("")
-    }
-
     setShouldFetchIntro(false)
     setIsLoading(false)
   }, [introMessageData])
-
-  // Restore current MCQ when reopening an ongoing conversation
-  useEffect(() => {
-    const hasUserMessages = Array.isArray(chatHistory) && chatHistory.some(msg => msg?.source === "user")
-    if (!hasUserMessages) return
-    if (!stepMetadata || stepMetadata.length === 0) return
-    if (stateMachineLength > 0 && strandStep >= stateMachineLength) return
-
-    // Find the step metadata for the current session step
-    const currentStepMeta = stepMetadata.find(s => s.step === strandStep)
-    if (currentStepMeta && isMCQEligible(currentStepMeta)) {
-      setActiveOperationType(STATE_MACHINE_OPERATION_TYPE.NON_LLM)
-      setActiveValidations(currentStepMeta.validations)
-      const qText = extractMCQQuestionText(currentStepMeta) || currentStepMeta.bot_question || ""
-      setActiveBotMessage(qText)
-    } else if (currentStepMeta && currentStepMeta.operation_type === STATE_MACHINE_OPERATION_TYPE.LLM) {
-      setActiveOperationType(STATE_MACHINE_OPERATION_TYPE.LLM)
-      setActiveValidations(null)
-      setActiveBotMessage("")
-    }
-  }, [chatHistory, stepMetadata, strandStep, stateMachineLength])
 
   useEffect(() => {
     if (!companyBotData) return
@@ -1244,10 +1048,8 @@ const DynamicVoiceChat = ({ type = "" }) => {
       setStateMachineLength(selectedBot.statemachine_length)
     }
 
-    const steps = selectedBot?.state_machine_steps || introMessageData?.state_machine_steps || []
-    if (steps.length > 0) {
-      setStepMetadata(steps)
-    }
+    const steps = selectedBot?.state_machine_steps ?? []
+    setStepMetadata(steps)
 
     // Find the latest bot based on flow type
     const latestBot = bots.find(bot => bot.route === storedRoute)
@@ -1611,9 +1413,9 @@ const DynamicVoiceChat = ({ type = "" }) => {
   useEffect(() => {
     const fetchMedia = async () => {
       if (storyData && storyData?.id !== "") {
-        if (accessToken) {
-          openModal()
-        }
+        // if (accessToken) {
+        //   openModal()
+        // }
         const story_id = storyData?.id
         const tempMediaArr = []
         setIsImageUploading(true)
@@ -1696,7 +1498,9 @@ const DynamicVoiceChat = ({ type = "" }) => {
       isStreamingComplete &&
       stateMachineLength &&
       strandStep >= stateMachineLength &&
-      isLastMessageFromBot
+      // Normally the flow ends on the bot's closing message; when the last step(s) were auto-filled
+      // from the profile there is none, and completedWithoutBotMessage stands in for it.
+      (isLastMessageFromBot || completedWithoutBotMessage)
 
     if (!isFlowComplete) return
 
@@ -1746,7 +1550,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
         window.location.reload()
       }
     })
-  }, [isStreamingComplete, strandStep, stateMachineLength, activeFlowRoute, chatHistory, activeFlowInfo, storageFlow, companyBotData, isCompanyBotError, chatLanguage])
+  }, [isStreamingComplete, strandStep, stateMachineLength, activeFlowRoute, chatHistory, activeFlowInfo, storageFlow, companyBotData, isCompanyBotError, chatLanguage,completedWithoutBotMessage])
 
   // ========================================================================
   // SECTION: UI State Management (Execution Order: 7 - Throughout Lifecycle)
@@ -2291,6 +2095,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
     setLlmError("")
     setSessionId(null)
     setStrandStep(null)
+    setCompletedWithoutBotMessage(false)
     const session = await getSessionDetails()
     setSessionId(session.sessionid)
     setIsChatVisible(false)
@@ -2716,13 +2521,29 @@ const DynamicVoiceChat = ({ type = "" }) => {
     setShouldFetchIntro(true)
   }
 
-  return (
+  const handleLoggedInLogout = () => {
+    clearAllFlowTokens()
+    clearFromStorage()
+    navigate(ROUTES.SHIKSHAGRAHA_REPOSITORY, { replace: true })
+    window.location.reload()
+  }
+
+  const handleLoggedInProfile = () => {
+    window.location.href = buildWrapperProfileUrl({
+      flow: activeFlowRoute,
+      preferredLanguage: chatLanguage,
+      accessToken,
+    })
+  }
+
+  const mainContent = (
     <>
-      {acceptedTnc === "ONGOING" && !isLoading && shouldFetchChatSession
+      {!accessToken && acceptedTnc === "ONGOING" && !isLoading && shouldFetchChatSession
         && <PrivacyPolicyPopup tncText={t([`config.${activeFlowRoute}.tncText`, `config.default.tncText`, tncText])} onAccept={handleAcceptTnC} />
       }
 
-      {chatLanguage && acceptedTnc === "ONGOING" && !isLoading && activeFlowRoute && !shouldFetchChatSession && <PrivacyPolicyPopup tncText={t([`config.${activeFlowRoute}.tncText`, `config.default.tncText`, tncText])} onAccept={handleAcceptTnC} useStaticText={false} />}
+      {!accessToken && chatLanguage && acceptedTnc === "ONGOING" && !isLoading && activeFlowRoute && !shouldFetchChatSession && <PrivacyPolicyPopup tncText={t([`config.${activeFlowRoute}.tncText`, `config.default.tncText`, tncText])} onAccept={handleAcceptTnC} useStaticText={false} />}
+      {(!accessToken || flowInfo?.isParentFlow) && (
       <div className={`div27`}>
         <div className={isMobile ? "div30_a" : "div30"}>
           <MainHeader
@@ -2733,8 +2554,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
               <>
                 {flowInfo?.isParentFlow && <CustomFormData layOut={2} selectID="selectedTypeID" selectName="selectedType" selectOptions={(flowInfo.children_flows || []).filter(f => f.active).map(f => ({ label: f.flow_name, value: f.flow_route }))} selectValue={selectedChildFlowRoute} selectClassName="div31" selectOnChange={handleChildFlowChange} showDefaultDropdownText={false} />}
 
-
-
+                {!accessToken && (
                 <button
                   onClick={async e => {
                     if (accessToken) {
@@ -2750,11 +2570,13 @@ const DynamicVoiceChat = ({ type = "" }) => {
                 >
                   <div className="div8">+</div>
                 </button>
+                )}
               </>
             }
           />
         </div>
       </div>
+      )}
       {(isInitialising || isLoading || (!introMessageData && !introMessage) || endStoryMutation.isPending) && (
         <div className="loader-load-spinner">
           <div className="div67">
@@ -2775,14 +2597,21 @@ const DynamicVoiceChat = ({ type = "" }) => {
           </div>
         </div>
       )}
-      {storyData &&
+      {/* {storyData &&
         isModalOpen &&
         (accessToken ? (
           <ReportEditorAuth title={storyData?.title} name={firstName} location={storyData?.location} onSave={onEditorSave} stopAllAudio={stopAllAudio} storyData={storyData} isLoading={isLoading} setIsLoading={setIsLoading} fileErrorText={fileErrorText} setFileErrorText={setFileErrorText} isSaving={isSaving} />
         ) : (
           <ReportEditor onClose={closeModal} onSave={onEditorSave} disabled={isLoading || isSaving} />
-        ))}
-      <div className={`${accessToken ? "div72" : ""}`}>
+        ))} */}
+
+       {storyData &&
+        isModalOpen &&
+       (
+          <ReportEditor onClose={closeModal} onSave={onEditorSave} disabled={isLoading || isSaving} />
+        )}
+        
+      <div className={`${accessToken ? "div72" : ""} flex-1 flex flex-col`}>
         {shouldFetchChatSession && (
           <button
             onClick={() => {
@@ -2797,7 +2626,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
           </button>
         )}
         <HiddenRecorder />
-        <div className={`${accessToken ? "div33-a" : "div33"} div9`}>
+        <div className={`${accessToken ? "div33-a" : "div33"} div9 flex-1`}>
           {!showHomepage && (
             <ul className="div34">
               {chatHistory &&
@@ -3020,7 +2849,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
               )}
 
               {![sessionFlowName.ParentPerceptionSurvey].includes(activeFlowRoute) && (
-                <div className="div19">
+                <div className="div13">
                   <ChatMessage
                     botNameToDisplay={botNameToDisplay}
                     userType="bot"
@@ -3122,118 +2951,100 @@ const DynamicVoiceChat = ({ type = "" }) => {
               </div>
             </>
           )}
-          <div id="last-chat-boundary" className="div38" style={{ paddingBottom: shouldShowMCQ ? "220px" : "80px" }} />
+          <div id="last-chat-boundary" className="div38" />
         </div>
         <Notification />
 
         {(!showFileInput || showFileInput === null) && !isLoading && !endStoryMutation.isPending && (llmError === "" || !llmError) && Array.isArray(chatHistory) && chatHistory.some(item => item && Object.keys(item).length > 0) && (
-          <div className="chat-bottom-docked-container">
-            {shouldShowMCQ && (
-              <MultipleChoiceQuestions
-                validations={activeValidations}
-                question={activeBotMessage}
-                onSubmit={handleMcqSubmit}
-                disabled={isFetchingData || isSubmittingMcqRef.current}
-                language={chatLanguage}
-                submissionError={mcqSubmissionError}
-              />
-            )}
-            <form
-              className="form-1 chat-input-row"
-              onSubmit={event => {
-                if (!hasStartedListening && !isFetchingData && !shouldShowMCQ && !isSubmittingMcqRef.current) {
-                  handleSendMessage(event)
-                }
-              }}
-              autoComplete="off"
-            >
-              {/* Mic button on the left */}
-              <button
-                type="button"
-                aria-label={hasStartedRecording ? "stopRecording" : "startRecording"}
-                aria-pressed={hasStartedRecording}
-                onClick={hasStartedRecording ? stopRecording : startRecording}
-                disabled={isFetchingData || shouldShowMCQ || isSubmittingMcqRef.current}
-                className={`mic-btn ${hasStartedRecording ? "mic-recording" : "mic-idle"}`}
-              >
-                {hasStartedRecording ? <FaRegStopCircle /> : <FaMicrophone />}
-              </button>
+          <form
+            className="form-1 chat-input-row"
+            onSubmit={event => {
+              if (!hasStartedListening && !isFetchingData) {
+                handleSendMessage(event)
+              }
+            }}
+            autoComplete="off"
+          >
+            {/* Mic button on the left */}
+            <button type="button" aria-label={hasStartedRecording ? "stopRecording" : "startRecording"} aria-pressed={hasStartedRecording} onClick={hasStartedRecording ? stopRecording : startRecording} disabled={isFetchingData} className={`mic-btn ${hasStartedRecording ? "mic-recording" : "mic-idle"}`}>
+              {hasStartedRecording ? <FaRegStopCircle /> : <FaMicrophone />}
+            </button>
 
-              {/* Text area in the middle */}
-              <div className="textarea-wrapper relative">
-                <textarea
-                  id="textBoxID"
-                  className={`input-2 input-1 ${isFetchingData ? "min-h-[68px] sm:min-h-0 py-0" : ""}`}
-                  style={{ alignContent: isFetchingData ? "normal" : "center" }}
-                  onChange={handleOnInputText}
-                  placeholder={
-                    shouldShowMCQ
-                      ? "Please choose an option above"
-                      : hasStartedRecording
-                      ? t("placeholder1")
-                      : isFetchingData
-                      ? t("placeholder2")
-                      : t("placeholder3")
+            {/* Text area in the middle */}
+            <div className="textarea-wrapper relative">
+              <textarea
+                id="textBoxID"
+                className={`input-2 input-1 ${isFetchingData ? "min-h-[68px] sm:min-h-0 py-0" : ""}`}
+                style={{ alignContent: isFetchingData ? "normal" : "center" }}
+                onChange={handleOnInputText}
+                placeholder={hasStartedRecording ? t("placeholder1") : isFetchingData ? t("placeholder2") : t("placeholder3")}
+                name="message-box"
+                value={textMessage}
+                autoFocus={false}
+                disabled={hasStartedRecording || isFetchingData || strandStep >= stateMachineLength}
+                ref={textAreaRef}
+                onInput={e => {
+                  e.target.style.height = "auto"
+                  const maxHeight = 150
+                  if (e.target.scrollHeight > maxHeight) {
+                    e.target.style.height = `${maxHeight}px`
+                    e.target.style.overflowY = "scroll"
+                  } else {
+                    e.target.style.height = `${e.target.scrollHeight}px`
+                    e.target.style.overflowY = "hidden"
                   }
-                  name="message-box"
-                  value={textMessage}
-                  autoFocus={false}
-                  disabled={hasStartedRecording || isFetchingData || strandStep >= stateMachineLength || shouldShowMCQ || isSubmittingMcqRef.current}
-                  ref={textAreaRef}
-                  onInput={e => {
-                    e.target.style.height = "auto"
-                    const maxHeight = 150
-                    if (e.target.scrollHeight > maxHeight) {
-                      e.target.style.height = `${maxHeight}px`
-                      e.target.style.overflowY = "scroll"
-                    } else {
-                      e.target.style.height = `${e.target.scrollHeight}px`
-                      e.target.style.overflowY = "hidden"
+                }}
+                onFocus={() => {
+                  setTimeout(() => {
+                    handleScrollToView()
+                    if (textAreaRef.current) {
+                      textAreaRef.current.scrollIntoView({
+                        behavior: "smooth",
+                        block: "center",
+                      })
                     }
-                  }}
-                  onFocus={() => {
-                    setTimeout(() => {
-                      handleScrollToView()
-                      if (textAreaRef.current) {
-                        textAreaRef.current.scrollIntoView({
-                          behavior: "smooth",
-                          block: "center",
-                        })
-                      }
-                    }, 300)
-                  }}
-                  onKeyDown={e => {
-                    if (e.key === "Enter") {
-                      if (e.shiftKey) {
-                        e.preventDefault()
-                        e.target.form.requestSubmit()
-                        setTimeout(() => {
-                          e.target.value = ""
-                        }, 0)
-                      }
+                  }, 300)
+                }}
+                onKeyDown={e => {
+                  if (e.key === "Enter") {
+                    if (e.shiftKey) {
+                      e.preventDefault()
+                      e.target.form.requestSubmit()
+                      setTimeout(() => {
+                        e.target.value = ""
+                      }, 0)
                     }
-                  }}
-                />
-                {hasStartedRecording && (
-                  <div className="absolute bottom-3 right-3 flex items-center space-x-1 text-red-600 text-sm font-medium pointer-events-none">
-                    <FaCircle className="text-red-500 animate-pulse text-xs" />
-                    <span>{formatTime(seconds)}</span>
-                  </div>
-                )}
-              </div>
-              <button
-                type="submit"
-                aria-label={"sendMessage"}
-                disabled={!textMessage.trim() || hasStartedRecording || isFetchingData || shouldShowMCQ || isSubmittingMcqRef.current}
-                className="send-btn"
-              >
-                <MdSend />
-              </button>
-            </form>
-          </div>
+                  }
+                }}
+              />
+              {hasStartedRecording && (
+                <div className="absolute bottom-3 right-3 flex items-center space-x-1 text-red-600 text-sm font-medium pointer-events-none">
+                  <FaCircle className="text-red-500 animate-pulse text-xs" />
+                  <span>{formatTime(seconds)}</span>
+                </div>
+              )}
+            </div>
+            <button type="submit" aria-label={"sendMessage"} disabled={!textMessage.trim() || hasStartedRecording || isFetchingData} className="send-btn">
+              <MdSend />
+            </button>
+          </form>
         )}
       </div>
     </>
+  )
+
+  if (!accessToken) return mainContent
+
+  return (
+    <div className="flex min-h-screen">
+      <LoggedInChatSidebar
+        userName={firstName}
+        onNewChat={() => resetChat()}
+        onProfile={handleLoggedInProfile}
+        onLogout={handleLoggedInLogout}
+      />
+      <div className="flex-1 min-w-0 flex flex-col min-h-screen">{mainContent}</div>
+    </div>
   )
 }
 

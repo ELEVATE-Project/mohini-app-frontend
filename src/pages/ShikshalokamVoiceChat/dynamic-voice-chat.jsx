@@ -66,6 +66,7 @@ import { clearAllFlowTokens } from "../../auth/flowTokenStore"
 import { buildWrapperProfileUrl } from "../../auth/wrapperUrl"
 import MultipleChoiceQuestions from "../../components/MultipleChoiceQuestions/MultipleChoiceQuestions"
 import { isMCQEligible, extractMCQQuestionText } from "../../utils/mcqUtils"
+import { getDeviceEmail } from "../../utils/deviceId"
 
 const cookies = new Cookies()
 
@@ -180,7 +181,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
   const isInitialLoadRef = useRef(true)
   const endPageToScrollRef = useRef(null)
   const isIntroPlayed = useRef(false)
-
+  const refusalMessageRef = useRef(null)
   // ========== react query hooks ==========
   const endStoryMutation = useMutation({ mutationFn: data => endStoryV2Api(data) })
 
@@ -287,9 +288,23 @@ const DynamicVoiceChat = ({ type = "" }) => {
     showConfirmationPopup(onYesButtonClick, onNoButtonClick)
   }, [])
 
-  const onWebSocketClose = useCallback(event => {
-    console.log("closed", event)
-  }, [])
+  // const onWebSocketClose = useCallback(event => {
+  //   console.log("closed", event)
+  // }, [])
+  const onWebSocketClose = useCallback(
+    event => {
+      console.log("closed", event)
+      // 4009: the server refused this socket. The hook does not reconnect on this code.
+      if (event.code === 4009) {
+        showNotification({
+          message: refusalMessageRef.current || t("sessionUnavailable"),
+          type: "error",
+          options: { position: "top-center", style: { fontWeight: "bold" } },
+        })
+      }
+    },
+    [t]
+  )
 
   const onWebSocketError = useCallback(error => {
     console.error("error", error)
@@ -301,25 +316,35 @@ const DynamicVoiceChat = ({ type = "" }) => {
     if (chat_history.filter(chat => chat.source === "user").length < 1) return
     if (!activeFlowInfo) return
 
-    sendSocketMessage({
-      type: "authenticate",
-      sessionid: sessionId,
-      profileid: profileToUse,
-      projectid: projectIdStore || searchParams.get("projectId") || "",
-      taskid: searchParams.get("taskId") || taskId,
-      access_token: accessToken,
-      route: chatLanguage,
-      bot_route: activeFlowInfo.bot_route,
-      flow_name: activeFlowRoute,
-      address: {
-        ipCity,
-        ipState,
-        ipZipCode,
-      },
-    })
+  // One place for the authenticate payload. device_id goes in the body, as the backend reads it.
+  const buildAuthPayload = () => ({
+    type: "authenticate",
+    sessionid: sessionId,
+    profileid: profileToUse,
+    device_id: getDeviceEmail(),
+    projectid: projectIdStore || searchParams.get("projectId") || "",
+    taskid: searchParams.get("taskId") || taskId,
+    access_token: accessToken,
+    route: chatLanguage,
+    bot_route: activeFlowInfo?.bot_route,
+    flow_name: activeFlowRoute,
+    address: { ipCity, ipState, ipZipCode },
+  })
+
+    sendSocketMessage(buildAuthPayload())
   }, [sessionId, profileToUse, projectIdStore, searchParams, taskId, accessToken, chatLanguage, activeFlowRoute, ipFetched, activeFlowInfo])
 
   const onWebSocketMessage = useCallback(event => {
+
+     const data = JSON.parse(event.data)
+     const message = data["text"]
+
+     // Server refusal: keep the text for onWebSocketClose and stop processing this message.
+    if (message?.error) {
+      refusalMessageRef.current = message.msg || null
+      setIsStreamingComplete(true)
+      return
+    }
     // LLM websocket path active: ensure MCQ is not visible
     if (activeOperationType !== STATE_MACHINE_OPERATION_TYPE.LLM) {
       setActiveOperationType(STATE_MACHINE_OPERATION_TYPE.LLM)
@@ -327,8 +352,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
       setActiveBotMessage("")
     }
 
-    const data = JSON.parse(event.data)
-    const message = data["text"]
+   
     if (message.source === "bot") {
       setIsStreamingComplete(false)
       setSentences(prevSentences => {
@@ -749,6 +773,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
             projectid: projectIdStore || searchParams.get("projectId") || "",
             taskid: searchParams.get("taskId") || taskId,
             access_token: accessToken,
+            device_id: getDeviceEmail(),
             route: chatLanguage,
             bot_route: activeFlowInfo.bot_route,
             flow_name: activeFlowRoute,
@@ -782,6 +807,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
         access_token: accessToken,
         route: chatLanguage,
         bot_route: activeFlowInfo.bot_route,
+        device_id: getDeviceEmail(),
         flow_name: activeFlowRoute,
         address: {
           ipCity,
@@ -1033,6 +1059,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
             projectid: projectIdStore || searchParams.get("projectId") || "",
             taskid: searchParams.get("taskId") || taskId,
             access_token: accessToken,
+            device_id: getDeviceEmail(),
             route: chatLanguage,
             bot_route: activeFlowInfo.bot_route,
             flow_name: activeFlowRoute,
@@ -1229,6 +1256,14 @@ const DynamicVoiceChat = ({ type = "" }) => {
       setActiveBotMessage("")
     }
   }, [chatHistory, stepMetadata, strandStep, stateMachineLength])
+
+  // Logged-in users accepted the terms in the wrapper, so they never see the popup.
+  // If any login path left the flag at "ONGOING", TTS and story completion would stay blocked.
+  useEffect(() => {
+    if (accessToken && acceptedTnc === "ONGOING") {
+      setAcceptedTnC(true)
+    }
+  }, [accessToken, acceptedTnc])
 
   useEffect(() => {
     if (!companyBotData) return
@@ -1785,7 +1820,6 @@ const DynamicVoiceChat = ({ type = "" }) => {
       clearTimeout(textErrorTime)
     }
   }, [fileErrorText])
-
   /**
    * Track voice recording duration with timer
    * Updates recording time counter every second during recording
@@ -2733,7 +2767,6 @@ const DynamicVoiceChat = ({ type = "" }) => {
       accessToken,
     })
   }
-
   const mainContent = (
     <>
       {!accessToken && acceptedTnc === "ONGOING" && !isLoading && shouldFetchChatSession
@@ -3156,7 +3189,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
         <Notification />
 
         {(!showFileInput || showFileInput === null) && !isLoading && !endStoryMutation.isPending && (llmError === "" || !llmError) && Array.isArray(chatHistory) && chatHistory.some(item => item && Object.keys(item).length > 0) && (
-          <div className="chat-bottom-docked-container">
+          <div className={`chat-bottom-docked-container ${accessToken ? "chat-bottom-docked-container--with-sidebar" : ""}`}>
             {shouldShowMCQ && (
               <MultipleChoiceQuestions
                 validations={activeValidations}

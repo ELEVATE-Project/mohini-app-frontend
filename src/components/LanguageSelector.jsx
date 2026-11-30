@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next"
 import { setLanguage } from "i18n"
 import { languageList } from "../pages/ShikshalokamVoiceChat/enum"
 import FormData from "./Form/FormData"
@@ -15,6 +16,7 @@ const LanguageSelector = ({
   // unique id per instance, so two selectors on one page don't share an id
   id = "languageSelector",
 }) => {
+  const { t } = useTranslation()
   const chatLanguage = useSiteDataSessionStore(state => state.chatLanguage)
   const setChatLanguage = useSiteDataSessionStore(state => state.setChatLanguage)
 
@@ -33,6 +35,7 @@ const LanguageSelector = ({
         <select
           id={id}
           name="language"
+          aria-label={t("languageQuestion")}
           value={chatLanguage}
           onChange={e => handleChangeLanguage(e.target.value)}
           className="block w-full min-w-0 max-w-full truncate rounded-3xl border border-slate-300 bg-white px-3 py-3 text-slate-600 outline-none"

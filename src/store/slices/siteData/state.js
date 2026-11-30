@@ -23,7 +23,10 @@ export const INITIAL_STATE = (set, get, store) => ({
 
   setSsoRerouteURL: ssoRerouteURL => set({ ssoRerouteURL }),
 
+   // reset: () => {
+  //   set(store.getInitialState())
+  // },
   reset: () => {
-    set(store.getInitialState())
-  },
+      set(INITIAL_STATE(set, get))
+  }
 })

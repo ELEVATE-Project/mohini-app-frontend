@@ -3,13 +3,39 @@ import { useSearchParams } from "react-router-dom"
 import { BiLoader } from "react-icons/bi"
 import { getFlowInfoApi } from "../../api/endpoints"
 import { URL_PARAMS } from "../../constants/urls"
-import { useSiteDataSessionStore } from "../../store"
+import {
+  useChatDataLocalStore,
+  useChatDataSessionStore,
+  useSiteDataSessionStore,
+  useUserDataLocalStore,
+  useUserDataSessionStore,
+} from "../../store"
 import { clearFlowToken, getFlowToken, hasGuestChoice, markGuestChoice } from "../../auth/flowTokenStore"
 import { verifyElevateToken } from "../../auth/verifyElevateToken"
 import { activateSession } from "../../auth/activateSession"
 import { buildWrapperLoginUrl } from "../../auth/wrapperUrl"
 import LoginGate from "./LoginGate"
-import { useUserDataLocalStore } from "../../store"
+
+// Clears the account-specific identity in both the local and session stores.
+// ChatContainer reads whichever store matches the current token, so both must be reset.
+function resetAuthenticatedIdentity() {
+  for (const store of [useUserDataLocalStore, useUserDataSessionStore]) {
+    const state = store.getState()
+    state.setProfileId(null)
+    state.setCompanyName("")
+    state.setElevateUserId?.(null)
+  }
+  for (const store of [useChatDataLocalStore, useChatDataSessionStore]) {
+    store.getState().setSessionId(null)
+  }
+}
+
+// Guest path: no account token, no account identity.
+function clearAccountForGuest() {
+  useUserDataLocalStore.getState().setAccessToken(null)
+  resetAuthenticatedIdentity()
+}
+
 // Wraps COMMON_CHAT and decides, per flow, whether chat may render.
 // not_required (or flow info unavailable): chat renders as before (guest path).
 // Valid token: verify, activate session, render chat.
@@ -37,41 +63,46 @@ export default function AuthGate({ children }) {
     }
 
     let cancelled = false
+    // Shared-state writes are allowed only while this resolution is still the current one.
+    const isCurrent = () => !cancelled
     setGate({ status: "loading" })
 
-   async function resolve() {
-  let loginConfig
-  try {
-    const info = await getFlowInfoApi(flow)
-    loginConfig = info?.login_config
-  } catch {
-    return { status: "ready" }
-  }
+    async function resolve() {
+      let loginConfig
+      try {
+        const info = await getFlowInfoApi(flow)
+        loginConfig = info?.login_config
+      } catch {
+        return { status: "ready" }
+      }
 
-  if (!loginConfig || loginConfig === "not_required") {
-    useUserDataLocalStore.getState().setAccessToken(null)
-    return { status: "ready" }
-  }
+      if (!loginConfig || loginConfig === "not_required") {
+        if (isCurrent()) clearAccountForGuest()
+        return { status: "ready" }
+      }
 
-  const token = getFlowToken(flow)
-  if (token) {
-    try {
-      const profile = await verifyElevateToken(token)
-      await activateSession({ flow, token, profile })
-      return { status: "ready" }
-    } catch (error) {
-      if (error?.response?.status === 401) clearFlowToken(flow)
+      const token = getFlowToken(flow)
+      if (token) {
+        try {
+          const profile = await verifyElevateToken(token)
+          if (!isCurrent()) return { status: "stale" }
+          await activateSession({ flow, token, profile })
+          return { status: "ready" }
+        } catch (error) {
+          if (!isCurrent()) return { status: "stale" }
+          if (error?.response?.status === 401) clearFlowToken(flow)
+        }
+      }
+
+      if (!isCurrent()) return { status: "stale" }
+      clearAccountForGuest()
+      if (loginConfig === "mandatory") return { status: "redirect" }
+      if (hasGuestChoice(flow)) return { status: "ready" }
+      return { status: "login" }
     }
-  }
-
-  useUserDataLocalStore.getState().setAccessToken(null)
-  if (loginConfig === "mandatory") return { status: "redirect" }
-  if (hasGuestChoice(flow)) return { status: "ready" }
-  return { status: "login" }
-}
 
     resolve().then(next => {
-      if (cancelled) return
+      if (cancelled || next.status === "stale") return
       if (next.status === "redirect") {
         const preferredLanguage = useSiteDataSessionStore.getState().chatLanguage
         window.location.href = buildWrapperLoginUrl({ flow, preferredLanguage })

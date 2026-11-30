@@ -14,21 +14,9 @@ import ROUTES from "../../url"
 import useSmartChatStorage from "../../hooks/useSmartChatStorage"
 import useUrlFlow from "../../hooks/useUrlFlow"
 import useUserDataLocalStore from "../../store/slices/userData/userDataLocal"
+import { getDeviceEmail, getDeviceId } from "../../utils/deviceId"
 
-const DEVICE_ID_KEY = "mitra_unique_device_id"
-
-// Random ID per browser. Uses randomUUID where available, and falls back for
-// non-secure origins (e.g. http://LAN-IP) where randomUUID does not exist.
-function createDeviceId() {
-  if (window.crypto?.randomUUID) return window.crypto.randomUUID()
-
-  const bytes = new Uint8Array(16)
-  window.crypto.getRandomValues(bytes)
-  bytes[6] = (bytes[6] & 0x0f) | 0x40
-  bytes[8] = (bytes[8] & 0x3f) | 0x80
-  const hex = [...bytes].map(b => b.toString(16).padStart(2, "0")).join("")
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
-}
+const GUEST_PASSWORD = "grit@123"
 
 function ChatContainer() {
   const navigate = useNavigate()
@@ -42,8 +30,6 @@ function ChatContainer() {
 
   const chatLanguage = useSiteDataSessionStore(state => state.chatLanguage)
   const companyName = userStore(state => state.companyName)
-  const deviceId = userStore(state => state.device_id)
-  const getDeviceId = userStore(state => state.getDeviceId)
   const ipCity = userStore(state => state.ipCity)
   const ipCountry = userStore(state => state.ipCountry)
   const ipFetched = userStore(state => state.ipFetched)
@@ -69,7 +55,6 @@ function ChatContainer() {
   const { data: flowInfo } = useQuery({
     queryKey: [API_ENDPOINTS.FLOW_CONNECTION_INFO, urlFlow],
     queryFn: () => getFlowInfoApi(urlFlow),
-    // staleTime: Infinity,
     refetchOnMount: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -81,31 +66,28 @@ function ChatContainer() {
     setChatHistory(updated_chat_history)
   }, [])
 
-  // Runs for guest and logged-in users. The ID is only read or created here.
-  function getUserFingerPrint() {
-    try {
-      let currentDeviceId = localStorage.getItem(DEVICE_ID_KEY)
-      if (!currentDeviceId) {
-        currentDeviceId = createDeviceId()
-        localStorage.setItem(DEVICE_ID_KEY, currentDeviceId)
-      }
-      setDeviceId(currentDeviceId)
-      setUserId(`${currentDeviceId.replaceAll("-", "")}@shikshalokam.org`)
-    } catch (error) {
-      console.error("Error generating device id:", error)
-    }
+  // Mirrors the device identity into the store. The id itself comes only from utils/deviceId.
+  function syncDeviceIdentity() {
+    const id = getDeviceId()
+    if (!id) return
+    setDeviceId(id)
+    setUserId(getDeviceEmail())
   }
 
   async function initialSetup() {
     try {
-      const customEmail = getDeviceId().replaceAll("-", "") + "@shikshalokam.org"
+      const deviceId = getDeviceId()
+      const customEmail = getDeviceEmail()
+      if (!deviceId || !customEmail) throw new Error("device id unavailable")
+
       const body = {
         email: customEmail,
         company: "shikshalokamstaging",
-        password: "grit@123",
+        password: GUEST_PASSWORD,
         latest_flow: urlFlow,
+        device_id: customEmail,
         other_params: {
-          device_id: getDeviceId(),
+          device_id: deviceId,
           city: ipCity || "",
           state: ipState || "",
           country: ipCountry || "",
@@ -119,8 +101,7 @@ function ChatContainer() {
       const shouldFetchProfile = Boolean(accessToken) || !userStore.getState().profileId
       if (shouldFetchProfile) {
         const res = await getProfileDetails(body)
-         if (res?.status === "error" && res?.message) {
-          // Backend returns status: "error" bodies with 200 on some paths, and 409 on conflicts
+        if (res?.status === "error" && res?.message) {
           throw Object.assign(new Error(res.message), { status: res.status })
         }
         if (!res?.id) throw new Error("profile call returned no id")
@@ -136,7 +117,7 @@ function ChatContainer() {
       if (!accessToken) {
         const response = await loginApi({
           email: customEmail,
-          password: "grit@123",
+          password: GUEST_PASSWORD,
         })
 
         if (response?.access_token) {
@@ -149,7 +130,7 @@ function ChatContainer() {
 
       setIsLoading(false)
     } catch (error) {
-       console.error("Error during initial setup:", error)
+      console.error("Error during initial setup:", error)
       if (error?.status === 409) {
         console.log("This account is linked to another user. Please contact support.")
       }
@@ -168,8 +149,6 @@ function ChatContainer() {
     if (!flowInfo) return
 
     // Setup is complete only when the Mitra profile id and the chat session both exist.
-    // Company name is not enough: logged-in users get it from activateSession before
-    // the profile call has run, which previously skipped setup entirely.
     const isSetupComplete = Boolean(profileToUse && sessionId)
     if (isSetupComplete || isSetupInProgressRef.current) {
       if (!ipFetched) setIpFetched(true)
@@ -189,7 +168,7 @@ function ChatContainer() {
           setIpCountry(locationData?.location?.country)
           setIpZipCode(locationData?.location?.zip)
         }
-        getUserFingerPrint()
+        syncDeviceIdentity()
         await setFinalLanguage()
       } finally {
         isSetupInProgressRef.current = false

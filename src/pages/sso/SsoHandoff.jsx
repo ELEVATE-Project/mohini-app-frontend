@@ -24,6 +24,10 @@ function SsoHandoff() {
   }, [failed])
 
   useEffect(() => {
+    // Set by the cleanup when this handoff is superseded or the page unmounts.
+    // A cancelled handoff must not write storage, activate a session, navigate, or show failure.
+    let cancelled = false
+
     const flow = searchParams.get(URL_PARAMS.FLOW)
     const token = searchParams.get(URL_PARAMS.ACCESS_TOKEN)
     const requested = searchParams.get("preferred_language")
@@ -39,9 +43,11 @@ function SsoHandoff() {
       console.log("[sso] token saved", { fromUrl: !!token })
 
       const profile = await verifyElevateToken(activeToken)
+      if (cancelled) return
       console.log("[sso] verified", { name: profile?.name })
 
       await activateSession({ flow, token: activeToken, profile, language, fresh: false })
+      if (cancelled) return
       console.log("[sso] session activated")
 
       navigate(`${ROUTES.COMMON_CHAT}?flow=${encodeURIComponent(flow)}`, { replace: true })
@@ -49,6 +55,8 @@ function SsoHandoff() {
     }
 
     run().catch(error => {
+      // A superseded handoff's failure must not clear the newer session.
+      if (cancelled) return
       console.error("[sso] FAILED", {
         message: error?.message,
         status: error?.response?.status,
@@ -59,6 +67,10 @@ function SsoHandoff() {
       clearFromStorage()
       setFailed(true)
     })
+
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   if (failed) {

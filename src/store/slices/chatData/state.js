@@ -83,7 +83,10 @@ export const INITIAL_STATE = (set, get, store) => ({
 
   setDidUserMute: didUserMute => set({ didUserMute }),
 
+  // reset: () => {
+  //   set(store.getInitialState())
+  // },
   reset: () => {
-    set(store.getInitialState())
-  },
+      set(INITIAL_STATE(set, get))
+  }
 })

@@ -1,5 +1,6 @@
 import { API_ENDPOINTS } from "../../constants/urls"
 import { apiClient as axiosInstance } from "../client/index"
+import { getDeviceEmail } from "../../utils/deviceId"
 
 export async function getParaphraseText(user_input, language, paraphrase_text = false) {
   try {
@@ -126,17 +127,15 @@ export async function getNewSessionID() {
 
 export async function createChatSession(session, email, access_token) {
   try {
+    const headers = access_token ? { "X-auth-token": access_token } : {}
     const response = await axiosInstance.post(
       API_ENDPOINTS.CREATE_CHAT_SESSION,
       {
         session,
         email,
+        device_id: getDeviceEmail(),
       },
-      {
-        headers: {
-          "X-auth-token": access_token,
-        },
-      }
+      { headers }
     )
 
     return response?.data
@@ -250,7 +249,8 @@ export async function postNonLlmChat({ session, profile_id, message, language, f
       language,
       flow_name,
       company_bot,
-      asr_audio
+      asr_audio,
+      device_id: getDeviceEmail(),
     })
     return response?.data
   } catch (error) {

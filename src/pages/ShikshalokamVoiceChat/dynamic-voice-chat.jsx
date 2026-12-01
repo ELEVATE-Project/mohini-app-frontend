@@ -1729,7 +1729,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
       title:t([`config.${activeFlowRoute}.${survey_title}`, `config.default.${survey_title}`, dynamic_survey_title]),
       showCancelButton: false,
       confirmButtonText: t([`config.${activeFlowRoute}.PPsCompletionCTA`, `config.default.PPsCompletionCTA`,"PPsCompletionCTA"]),
-      showConfirmButton: ![sessionFlowName.ShikshaSamvad, sessionFlowName.DelhiShikshaSamvad, sessionFlowName.OdishaYouth, sessionFlowName.OdishaYouthAI, sessionFlowName.TelanganaPTMPilot, sessionFlowName.Bihar_PTM].includes(activeFlowRoute),
+      showConfirmButton: ![sessionFlowName.DelhiShikshaSamvad, sessionFlowName.OdishaYouth, sessionFlowName.OdishaYouthAI, sessionFlowName.TelanganaPTMPilot, sessionFlowName.Bihar_PTM].includes(activeFlowRoute),
       showCloseButton: false,
       allowEscapeKey: false,
       allowOutsideClick: false,

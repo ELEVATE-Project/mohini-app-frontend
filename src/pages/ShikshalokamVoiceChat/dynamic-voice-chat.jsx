@@ -1687,7 +1687,9 @@ const DynamicVoiceChat = ({ type = "" }) => {
     }
 
     if (paramsMap[activeFlowRoute]) {
-      dynamic_survey_title = paramsMap[activeFlowRoute] ? paramsMap[activeFlowRoute] + survey_title : survey_title
+      dynamic_survey_title = paramsMap[activeFlowRoute] + survey_title
+    } else {
+      dynamic_survey_title = survey_title
     }
 
     const isLastMessageFromBot = chatHistory.length > 0 && chatHistory[chatHistory.length - 1]?.source === CONVERSATION_USER_TYPES.BOT

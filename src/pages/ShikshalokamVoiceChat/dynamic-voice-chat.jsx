@@ -1218,7 +1218,10 @@ const DynamicVoiceChat = ({ type = "" }) => {
     if (currentStepMeta && isMCQEligible(currentStepMeta)) {
       setActiveOperationType(STATE_MACHINE_OPERATION_TYPE.NON_LLM)
       setActiveValidations(currentStepMeta.validations)
-      const qText = extractMCQQuestionText(currentStepMeta) || currentStepMeta.bot_question || ""
+
+      const lastChatMsg = chatHistory[chatHistory.length - 1]
+      const lastBotMsg = lastChatMsg?.source === "bot" ? lastChatMsg.msg?.trim() : ""
+      const qText = lastBotMsg || extractMCQQuestionText(currentStepMeta) || currentStepMeta.bot_question || ""
       setActiveBotMessage(qText)
     } else if (currentStepMeta && currentStepMeta.operation_type === STATE_MACHINE_OPERATION_TYPE.LLM) {
       setActiveOperationType(STATE_MACHINE_OPERATION_TYPE.LLM)

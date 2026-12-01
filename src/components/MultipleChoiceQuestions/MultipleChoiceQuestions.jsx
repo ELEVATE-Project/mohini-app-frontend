@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react"
 import PropTypes from "prop-types"
+import { useTranslation } from "react-i18next"
 import { FaCheck, FaVolumeUp } from "react-icons/fa"
 import { IoSend } from "react-icons/io5"
 import "./MultipleChoiceQuestions.css"
@@ -16,6 +17,7 @@ const MultipleChoiceQuestions = ({
   language = "en",
   submissionError = "",
 }) => {
+  const { t } = useTranslation()
   const [selectedKeys, setSelectedKeys] = useState([])
   const [errorMessage, setErrorMessage] = useState("")
   const [playingAudioUrl, setPlayingAudioUrl] = useState(null)
@@ -175,8 +177,11 @@ const MultipleChoiceQuestions = ({
       <div className="mcq-header">
         <span className="mcq-instruction">
           {isSingleChoice
-            ? "Choose 1 option:"
-            : `Choose up to ${maxChoices} options:`}
+            ? t("chooseOneOption", { defaultValue: "Choose 1 option:" })
+            : t("chooseUpToOptions", {
+                maxChoices,
+                defaultValue: `Choose up to ${maxChoices} options:`,
+              })}
         </span>
         {selectedKeys.length > 0 && (
           <span className="mcq-count-badge">

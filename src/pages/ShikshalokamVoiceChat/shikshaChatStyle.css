@@ -1134,23 +1134,33 @@
   box-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
 }
 
+/* Logged-in layout: LoggedInChatSidebar is 260px wide from md (768px) up.
+   Keep the docked input inside the chat area so it doesn't cover the sidebar. */
+@media (min-width: 768px) {
+  .chat-bottom-docked-container--with-sidebar {
+    left: 260px;
+    right: 0;
+    width: auto;
+  }
+}
+
 .chat-bottom-docked-container .chat-input-row {
   position: static;
   box-shadow: none;
 }
 
 .chat-input-row {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  width: 100%;
-  padding: 10px 25px;
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  z-index: 50;
-  background-color: #ffffff;
-  box-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    padding: 10px 25px;
+    position: sticky; /* Changed from fixed */
+    bottom: 0;
+    /* Removed left: 0; */
+    z-index: 20;
+    background-color: #ffffff;
+    box-shadow: 0 -5px 15px rgba(0, 0, 0, 0.05); /* Optional: shifted shadow to top */
 }
 
 @media (min-width: 640px) {

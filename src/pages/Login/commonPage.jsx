@@ -8,7 +8,7 @@ import { useAudio } from "../../hooks/useAudio"
 import { useEffect, useMemo } from "react"
 import { useFlow } from "../../hooks/useFlow"
 import { useLanguage } from "../../hooks/useLanguage"
-import { useSearchParams, useNavigate } from "react-router-dom"
+import { useSearchParams, useNavigate , useLocation} from "react-router-dom"
 import { useSiteDataSessionStore } from "store"
 import { useChatStorage, useSiteStorage } from "hooks/useStorage"
 import FlowSelection from "../../components/FlowSelection"
@@ -17,6 +17,8 @@ import LanguageSelectionGrid from "../../components/LanguageSelectionGrid"
 import LoadingSpinner from "../../components/LoadingSpinner"
 import ROUTES from "../../url"
 import useUrlFlow from "hooks/useUrlFlow"
+import { toast } from "react-toastify"
+
 
 function CommonHomePage({ usecaseType }) {
   const { audioRef, stopAudioTriggered, setStopAudioTriggered, stopAllAudio } = useAudio()
@@ -33,6 +35,7 @@ function CommonHomePage({ usecaseType }) {
   const ylc_case = sessionFlowName.YLC === usecaseType
 
   const navigate = useNavigate()
+  const location = useLocation()
 
   const [searchParams] = useSearchParams()
   const { flow: urlFlow } = useUrlFlow()
@@ -46,6 +49,15 @@ function CommonHomePage({ usecaseType }) {
       setChatLanguage(LANGUAGE_ENUMS.ENGLISH)
     }
   }, [chatLanguage])
+
+  useEffect(() => {
+  const notice = location.state?.notice
+  if (notice) {
+    toast.error(notice, { position: "top-center" })
+    // Clear the state so a refresh does not show it again
+    window.history.replaceState({}, "")
+  }
+}, [location.state])
 
   useEffect(() => {
     if (!urlFlow) return
@@ -124,8 +136,8 @@ function CommonHomePage({ usecaseType }) {
 
   // Updated render conditions
   return (
-    <div className="container max-w-full md mt-0 mx-auto grid md:grid-cols-2 px-0">
-      {/* Desktop Header */}
+    <div className="container max-w-full md mt-0 mx-auto grid md:grid-cols-2 px-0 overflow-x-hidden">      
+     {/* Desktop Header */}
       <Header languageButtonSelect={languageButtonSelect} isDesktop={true} />
 
       {/* Main Content */}

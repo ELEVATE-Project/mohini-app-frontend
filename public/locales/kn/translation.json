@@ -120,6 +120,10 @@
   "one_million_youth_PPsCompletionMessage": "<div class='text-class'>ಈ ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರಿಸಲು ಸಮಯ ಮೀಸಲಿಟ್ಟಿದ್ದಕ್ಕಾಗಿ ಧನ್ಯವಾದಗಳು</div>",
   "thankYouLoaderMessage":"ಈ ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರಿಸಲು ಸಮಯ ತೆಗೆದುಕೊಂಡಿದ್ದಕ್ಕಾಗಿ ಧನ್ಯವಾದಗಳು. ದಯವಿಟ್ಟು ನಿರೀಕ್ಷಿಸಿ...",
   "SuccessfullySubmittedMessage":"ಈ ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರಿಸಲು ಸಮಯ ತೆಗೆದುಕೊಂಡಿದ್ದಕ್ಕಾಗಿ ಧನ್ಯವಾದಗಳು. ನಿಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆಗಳನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಸಲ್ಲಿಸಲಾಗಿದೆ.",
+  "login": "ಲಾಗಿನ್",
+  "continueAsGuest": "ಅತಿಥಿಯಾಗಿ ಮುಂದುವರಿಯಿರಿ" ,
+  "ssoLoginFailed": "ಲಾಗಿನ್ ವಿಫಲವಾಗಿದೆ",
+  "ssoRedirectingHome": "ನಿಮ್ಮನ್ನು ಮುಖಪುಟಕ್ಕೆ ಮರುನಿರ್ದೇಶಿಸಲಾಗುತ್ತಿದೆ…",
   "chooseOneOption": "1 ಆಯ್ಕೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ:",
   "chooseUpToOptions": "ಗರಿಷ್ಠ {{maxChoices}} ಆಯ್ಕೆಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ:"
 }

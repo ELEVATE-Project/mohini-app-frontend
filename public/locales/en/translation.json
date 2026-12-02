@@ -170,6 +170,10 @@
     "education_house_conversation_homepageList2": "Help shape the future",
     "thankYouLoaderMessage":"Thank you for taking the time to answer these questions. Please wait...",
     "SuccessfullySubmittedMessage":"Thank you for taking the time to answer these questions. Your responses have been successfully submitted.",
+    "login": "Login",
+    "continueAsGuest": "Continue as Guest",
+    "ssoLoginFailed": "Login failed",
+    "ssoRedirectingHome": "Redirecting you to the home page…",
     "chooseOneOption": "Choose 1 option:",
     "chooseUpToOptions": "Choose up to {{maxChoices}} options:"
     }

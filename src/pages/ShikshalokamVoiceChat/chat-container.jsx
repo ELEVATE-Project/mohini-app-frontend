@@ -14,6 +14,9 @@ import ROUTES from "../../url"
 import useSmartChatStorage from "../../hooks/useSmartChatStorage"
 import useUrlFlow from "../../hooks/useUrlFlow"
 import useUserDataLocalStore from "../../store/slices/userData/userDataLocal"
+import { getDeviceEmail, getDeviceId } from "../../utils/deviceId"
+
+const GUEST_PASSWORD = "grit@123"
 
 function ChatContainer() {
   const navigate = useNavigate()
@@ -27,12 +30,11 @@ function ChatContainer() {
 
   const chatLanguage = useSiteDataSessionStore(state => state.chatLanguage)
   const companyName = userStore(state => state.companyName)
-  const deviceId = userStore(state => state.device_id)
-  const getDeviceId = userStore(state => state.getDeviceId)
   const ipCity = userStore(state => state.ipCity)
   const ipCountry = userStore(state => state.ipCountry)
   const ipFetched = userStore(state => state.ipFetched)
   const ipState = userStore(state => state.ipState)
+  const profileToUse = userStore(state => state.profileId)
   const sessionId = chatStore(state => state.sessionId)
   const setCompanyName = userStore(state => state.setCompanyName)
   const setDeviceId = userStore(state => state.setDeviceId)
@@ -53,7 +55,6 @@ function ChatContainer() {
   const { data: flowInfo } = useQuery({
     queryKey: [API_ENDPOINTS.FLOW_CONNECTION_INFO, urlFlow],
     queryFn: () => getFlowInfoApi(urlFlow),
-    // staleTime: Infinity,
     refetchOnMount: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -65,34 +66,28 @@ function ChatContainer() {
     setChatHistory(updated_chat_history)
   }, [])
 
-  function getUserFingerPrint() {
-    if (accessToken) return
-
-    try {
-      const fingerprint = window.navigator.userAgent + window.navigator.language + window.screen.colorDepth + window.screen.pixelDepth + window.screen.width + window.screen.height
-
-      const newUserId = deviceId || btoa(fingerprint)
-
-      if (!deviceId) setDeviceId(newUserId)
-      setUserId(newUserId)
-    } catch (error) {
-      console.error("Error handling user ID:", error)
-      setUserId("guest_" + Date.now())
-    }
+  // Mirrors the device identity into the store. The id itself comes only from utils/deviceId.
+  function syncDeviceIdentity() {
+    const id = getDeviceId()
+    if (!id) return
+    setDeviceId(id)
+    setUserId(getDeviceEmail())
   }
 
   async function initialSetup() {
-    if (accessToken) return
-
     try {
-      const customEmail = getDeviceId() + "@shikshalokam.org"
+      const deviceId = getDeviceId()
+      const customEmail = getDeviceEmail()
+      if (!deviceId || !customEmail) throw new Error("device id unavailable")
+
       const body = {
         email: customEmail,
         company: "shikshalokamstaging",
-        password: "grit@123",
+        password: GUEST_PASSWORD,
         latest_flow: urlFlow,
+        device_id: customEmail,
         other_params: {
-          device_id: getDeviceId(),
+          device_id: deviceId,
           city: ipCity || "",
           state: ipState || "",
           country: ipCountry || "",
@@ -100,41 +95,55 @@ function ChatContainer() {
       }
 
       setIsLoading(true)
-      const currentProfileId = userStore.getState().profileId
-      if (!currentProfileId) {
+
+      // Logged-in users always call the profile API, with the token attached by the interceptor.
+      // Guests call it only when no profile id is stored yet.
+      const shouldFetchProfile = Boolean(accessToken) || !userStore.getState().profileId
+      if (shouldFetchProfile) {
         const res = await getProfileDetails(body)
+        if (res?.status === "error" && res?.message) {
+          throw Object.assign(new Error(res.message), { status: res.status })
+        }
+        if (!res?.id) throw new Error("profile call returned no id")
         setProfileId(res.id)
       }
 
-      const currentSessionId = chatStore.getState().sessionId
-      if (!currentSessionId) {
-        let session = await getSessionDetails()
+      if (!chatStore.getState().sessionId) {
+        const session = await getSessionDetails()
         setSessionId(session.sessionid)
       }
 
-      const response = await loginApi({
-        email: customEmail,
-        password: "grit@123",
-      })
+      // Guests only. Logged-in users already have company and name from activateSession.
+      if (!accessToken) {
+        const response = await loginApi({
+          email: customEmail,
+          password: GUEST_PASSWORD,
+        })
 
-      if (response?.access_token) {
-        setCompanyName(response?.company)
-        setFirstName(response?.first_name)
-      } else {
-        window.location.reload()
+        if (response?.access_token) {
+          setCompanyName(response?.company)
+          setFirstName(response?.first_name)
+        } else {
+          window.location.reload()
+        }
       }
 
       setIsLoading(false)
     } catch (error) {
       console.error("Error during initial setup:", error)
+      if (error?.status === 409) {
+        navigate(ROUTES.SHIKSHAGRAHA_REPOSITORY, {
+          replace: true,
+          state: { notice: "This account is linked to another user. Please contact support." },
+          })
+        return     
+      }
       navigate(ROUTES.SHIKSHAGRAHA_REPOSITORY)
       setIsLoading(false)
     }
   }
 
   const setFinalLanguage = async () => {
-    if (accessToken) return
-
     await initialSetup()
     const storedLanguage = chatLanguage || languageList[0].value
     setLanguage(storedLanguage)
@@ -143,14 +152,10 @@ function ChatContainer() {
   useEffect(() => {
     if (!flowInfo) return
 
-    const currentSession = chatStore.getState().sessionId
-    const currentCompany = userStore.getState().companyName
-    const isSetupComplete = Boolean(currentCompany && (accessToken || currentSession))
-
+    // Setup is complete only when the Mitra profile id and the chat session both exist.
+    const isSetupComplete = Boolean(profileToUse && sessionId)
     if (isSetupComplete || isSetupInProgressRef.current) {
-      if (!ipFetched) {
-        setIpFetched(true)
-      }
+      if (!ipFetched) setIpFetched(true)
       return
     }
 
@@ -167,7 +172,7 @@ function ChatContainer() {
           setIpCountry(locationData?.location?.country)
           setIpZipCode(locationData?.location?.zip)
         }
-        getUserFingerPrint()
+        syncDeviceIdentity()
         await setFinalLanguage()
       } finally {
         isSetupInProgressRef.current = false
@@ -178,11 +183,11 @@ function ChatContainer() {
 
     setIpFetched(false)
     runSetup()
-  }, [accessToken, sessionId, companyName, flowInfo])
+  }, [accessToken, sessionId, profileToUse, flowInfo])
 
   return (
     <>
-      {companyName && !isLoading && <DynamicVoiceChat />}
+      {companyName && profileToUse && !isLoading && <DynamicVoiceChat />}
       {(isLoading || (!ipFetched && !companyName)) && (
         <div className="loader-load-spinner">
           <div className="div67">

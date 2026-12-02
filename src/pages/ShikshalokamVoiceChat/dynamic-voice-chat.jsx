@@ -61,8 +61,12 @@ import useVoiceRecord, { default_wave_surfer_config } from "../interview-text-vo
 import WaveSurferPlayer from "../interview-text-voice/voice-player"
 import { apiClient } from "../../api/client"
 import CustomFormData from "../../components/Form/FormData"
+import LoggedInChatSidebar from "../../components/LoggedInChatSidebar"
+import { clearAllFlowTokens } from "../../auth/flowTokenStore"
+import { buildWrapperProfileUrl } from "../../auth/wrapperUrl"
 import MultipleChoiceQuestions from "../../components/MultipleChoiceQuestions/MultipleChoiceQuestions"
 import { isMCQEligible, extractMCQQuestionText } from "../../utils/mcqUtils"
+import { getDeviceEmail } from "../../utils/deviceId"
 
 const cookies = new Cookies()
 
@@ -177,7 +181,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
   const isInitialLoadRef = useRef(true)
   const endPageToScrollRef = useRef(null)
   const isIntroPlayed = useRef(false)
-
+  const refusalMessageRef = useRef(null)
   // ========== react query hooks ==========
   const endStoryMutation = useMutation({ mutationFn: data => endStoryV2Api(data) })
 
@@ -284,9 +288,23 @@ const DynamicVoiceChat = ({ type = "" }) => {
     showConfirmationPopup(onYesButtonClick, onNoButtonClick)
   }, [])
 
-  const onWebSocketClose = useCallback(event => {
-    console.log("closed", event)
-  }, [])
+  // const onWebSocketClose = useCallback(event => {
+  //   console.log("closed", event)
+  // }, [])
+  const onWebSocketClose = useCallback(
+    event => {
+      console.log("closed", event)
+      // 4009: the server refused this socket. The hook does not reconnect on this code.
+      if (event.code === 4009) {
+        showNotification({
+          message: refusalMessageRef.current || t("sessionUnavailable"),
+          type: "error",
+          options: { position: "top-center", style: { fontWeight: "bold" } },
+        })
+      }
+    },
+    [t]
+  )
 
   const onWebSocketError = useCallback(error => {
     console.error("error", error)
@@ -298,25 +316,35 @@ const DynamicVoiceChat = ({ type = "" }) => {
     if (chat_history.filter(chat => chat.source === "user").length < 1) return
     if (!activeFlowInfo) return
 
-    sendSocketMessage({
-      type: "authenticate",
-      sessionid: sessionId,
-      profileid: profileToUse,
-      projectid: projectIdStore || searchParams.get("projectId") || "",
-      taskid: searchParams.get("taskId") || taskId,
-      access_token: accessToken,
-      route: chatLanguage,
-      bot_route: activeFlowInfo.bot_route,
-      flow_name: activeFlowRoute,
-      address: {
-        ipCity,
-        ipState,
-        ipZipCode,
-      },
-    })
+  // One place for the authenticate payload. device_id goes in the body, as the backend reads it.
+  const buildAuthPayload = () => ({
+    type: "authenticate",
+    sessionid: sessionId,
+    profileid: profileToUse,
+    device_id: getDeviceEmail(),
+    projectid: projectIdStore || searchParams.get("projectId") || "",
+    taskid: searchParams.get("taskId") || taskId,
+    access_token: accessToken,
+    route: chatLanguage,
+    bot_route: activeFlowInfo?.bot_route,
+    flow_name: activeFlowRoute,
+    address: { ipCity, ipState, ipZipCode },
+  })
+
+    sendSocketMessage(buildAuthPayload())
   }, [sessionId, profileToUse, projectIdStore, searchParams, taskId, accessToken, chatLanguage, activeFlowRoute, ipFetched, activeFlowInfo])
 
   const onWebSocketMessage = useCallback(event => {
+
+     const data = JSON.parse(event.data)
+     const message = data["text"]
+
+     // Server refusal: keep the text for onWebSocketClose and stop processing this message.
+    if (message?.error) {
+      refusalMessageRef.current = message.msg || null
+      setIsStreamingComplete(true)
+      return
+    }
     // LLM websocket path active: ensure MCQ is not visible
     if (activeOperationType !== STATE_MACHINE_OPERATION_TYPE.LLM) {
       setActiveOperationType(STATE_MACHINE_OPERATION_TYPE.LLM)
@@ -324,8 +352,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
       setActiveBotMessage("")
     }
 
-    const data = JSON.parse(event.data)
-    const message = data["text"]
+   
     if (message.source === "bot") {
       setIsStreamingComplete(false)
       setSentences(prevSentences => {
@@ -537,23 +564,23 @@ const DynamicVoiceChat = ({ type = "" }) => {
       /**
        * * Navigation handled differently if authenticated user
        */
-      if (accessToken) {
-        await updateReflectionStatusApi(projectId, "completed", sessionFlowName.SsoFlow, accessToken)
-        console.log("clearing storage")
-        clearFromStorage()
-        console.log("History length:", window.history.length)
-        console.log("Can go back 1?", window.history.length > 1)
-        console.log("Can go back 3?", window.history.length > 3)
-        setSsoNavigationTriggered(true)
-        const message = { type: "MItra", name: "MItra" }
-        setTimeout(() => {
-          window.postMessage(message, "*")
-          console.log("Postmessage called")
-        }, 500)
+      // if (accessToken) {
+      //   await updateReflectionStatusApi(projectId, "completed", sessionFlowName.SsoFlow, accessToken)
+      //   console.log("clearing storage")
+      //   clearFromStorage()
+      //   console.log("History length:", window.history.length)
+      //   console.log("Can go back 1?", window.history.length > 1)
+      //   console.log("Can go back 3?", window.history.length > 3)
+      //   setSsoNavigationTriggered(true)
+      //   const message = { type: "MItra", name: "MItra" }
+      //   setTimeout(() => {
+      //     window.postMessage(message, "*")
+      //     console.log("Postmessage called")
+      //   }, 500)
 
-        console.log("navigating from the condtion to -3")
-        navigate(-3, { replace: true })
-      }
+      //   console.log("navigating from the condtion to -3")
+      //   navigate(-3, { replace: true })
+      // }
       setEditorCopyChanges(extractTextBlocks(result.formatted_content))
       setIsModalOpen(false)
     } catch (error) {
@@ -746,6 +773,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
             projectid: projectIdStore || searchParams.get("projectId") || "",
             taskid: searchParams.get("taskId") || taskId,
             access_token: accessToken,
+            device_id: getDeviceEmail(),
             route: chatLanguage,
             bot_route: activeFlowInfo.bot_route,
             flow_name: activeFlowRoute,
@@ -779,6 +807,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
         access_token: accessToken,
         route: chatLanguage,
         bot_route: activeFlowInfo.bot_route,
+        device_id: getDeviceEmail(),
         flow_name: activeFlowRoute,
         address: {
           ipCity,
@@ -1030,6 +1059,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
             projectid: projectIdStore || searchParams.get("projectId") || "",
             taskid: searchParams.get("taskId") || taskId,
             access_token: accessToken,
+            device_id: getDeviceEmail(),
             route: chatLanguage,
             bot_route: activeFlowInfo.bot_route,
             flow_name: activeFlowRoute,
@@ -1229,6 +1259,14 @@ const DynamicVoiceChat = ({ type = "" }) => {
       setActiveBotMessage("")
     }
   }, [chatHistory, stepMetadata, strandStep, stateMachineLength])
+
+  // Logged-in users accepted the terms in the wrapper, so they never see the popup.
+  // If any login path left the flag at "ONGOING", TTS and story completion would stay blocked.
+  useEffect(() => {
+    if (accessToken && acceptedTnc === "ONGOING") {
+      setAcceptedTnC(true)
+    }
+  }, [accessToken, acceptedTnc])
 
   useEffect(() => {
     if (!companyBotData) return
@@ -1446,56 +1484,56 @@ const DynamicVoiceChat = ({ type = "" }) => {
   /**
    * Create user profile for authenticated users
    * Fetches user details, creates session, and initializes user-specific data
-   */
-  useEffect(() => {
-    async function createUserProfile() {
-      try {
-        setIsLoading(true)
+   // commenting for now as we are not using this flow for now
+  // useEffect(() => {
+  //   async function createUserProfile() {
+  //     try {
+  //       setIsLoading(true)
 
-        const response = await createUserProfileApi({
-          access_token: accessToken,
-        })
+  //       const response = await createUserProfileApi({
+  //         access_token: accessToken,
+  //       })
 
-        if (response) {
-          const data = response.profile_details
-          const userPreferredLanguage = preferredLanguage || {}
-          let language = LANGUAGE_ENUMS.ENGLISH
-          if (userPreferredLanguage) {
-            language = userPreferredLanguage.value
-          } else if (languageToUse) {
-            language = languageToUse
-          }
-          // setStorageFlow(type)
-          setChatLanguage(language)
-          setLanguage(language)
-          setProfileToUse(data?.id)
-          if (!sessionId) {
-            let session = await getSessionDetails()
-            setSessionId(session.sessionid)
-          }
-          setFirstName(data?.first_name)
-          setCompanyName(data?.company?.slug)
-          setState(data?.profile_address[0]?.state)
-          setIsNewChatOpen(true)
-        } else {
-          clearFromStorage()
-          navigate(-1)
-        }
-      } catch (error) {
-        console.error(error)
-        clearFromStorage()
-        navigate(-1)
-      } finally {
-        setIsLoading(false)
-      }
-    }
+  //       if (response) {
+  //         const data = response.profile_details
+  //         const userPreferredLanguage = preferredLanguage || {}
+  //         let language = LANGUAGE_ENUMS.ENGLISH
+  //         if (userPreferredLanguage) {
+  //           language = userPreferredLanguage.value
+  //         } else if (languageToUse) {
+  //           language = languageToUse
+  //         }
+  //         // setStorageFlow(type)
+  //         setChatLanguage(language)
+  //         setLanguage(language)
+  //         setProfileToUse(data?.id)
+  //         if (!sessionId) {
+  //           let session = await getSessionDetails()
+  //           setSessionId(session.sessionid)
+  //         }
+  //         setFirstName(data?.first_name)
+  //         setCompanyName(data?.company?.slug)
+  //         setState(data?.profile_address[0]?.state)
+  //         setIsNewChatOpen(true)
+  //       } else {
+  //         clearFromStorage()
+  //         navigate(-1)
+  //       }
+  //     } catch (error) {
+  //       console.error(error)
+  //       clearFromStorage()
+  //       navigate(-1)
+  //     } finally {
+  //       setIsLoading(false)
+  //     }
+  //   }
 
-    if (!profileToUse && accessToken) {
-      createUserProfile()
-      setShouldFetchIntro(true)
-      setIsStreamingComplete(true)
-    }
-  }, [accessToken, profileToUse])
+  //   if (!profileToUse && accessToken) {
+  //     createUserProfile()
+  //     setShouldFetchIntro(true)
+  //     setIsStreamingComplete(true)
+  //   }
+  // }, [accessToken, profileToUse])
 
   /**
    * Fetch chat session for Reflection flow based on projectId
@@ -1614,9 +1652,9 @@ const DynamicVoiceChat = ({ type = "" }) => {
   useEffect(() => {
     const fetchMedia = async () => {
       if (storyData && storyData?.id !== "") {
-        if (accessToken) {
-          openModal()
-        }
+        // if (accessToken) {
+        //   openModal()
+        // }
         const story_id = storyData?.id
         const tempMediaArr = []
         setIsImageUploading(true)
@@ -1788,7 +1826,6 @@ const DynamicVoiceChat = ({ type = "" }) => {
       clearTimeout(textErrorTime)
     }
   }, [fileErrorText])
-
   /**
    * Track voice recording duration with timer
    * Updates recording time counter every second during recording
@@ -2722,13 +2759,28 @@ const DynamicVoiceChat = ({ type = "" }) => {
     setShouldFetchIntro(true)
   }
 
-  return (
+  const handleLoggedInLogout = () => {
+    clearAllFlowTokens()
+    clearFromStorage()
+    navigate(ROUTES.SHIKSHAGRAHA_REPOSITORY, { replace: true })
+    window.location.reload()
+  }
+
+  const handleLoggedInProfile = () => {
+    window.location.href = buildWrapperProfileUrl({
+      flow: activeFlowRoute,
+      preferredLanguage: chatLanguage,
+      accessToken,
+    })
+  }
+  const mainContent = (
     <>
-      {acceptedTnc === "ONGOING" && !isLoading && shouldFetchChatSession
+      {!accessToken && acceptedTnc === "ONGOING" && !isLoading && shouldFetchChatSession
         && <PrivacyPolicyPopup tncText={t([`config.${activeFlowRoute}.tncText`, `config.default.tncText`, tncText])} onAccept={handleAcceptTnC} />
       }
 
-      {chatLanguage && acceptedTnc === "ONGOING" && !isLoading && activeFlowRoute && !shouldFetchChatSession && <PrivacyPolicyPopup tncText={t([`config.${activeFlowRoute}.tncText`, `config.default.tncText`, tncText])} onAccept={handleAcceptTnC} useStaticText={false} />}
+      {!accessToken && chatLanguage && acceptedTnc === "ONGOING" && !isLoading && activeFlowRoute && !shouldFetchChatSession && <PrivacyPolicyPopup tncText={t([`config.${activeFlowRoute}.tncText`, `config.default.tncText`, tncText])} onAccept={handleAcceptTnC} useStaticText={false} />}
+      {(!accessToken || flowInfo?.isParentFlow) && (
       <div className={`div27`}>
         <div className={isMobile ? "div30_a" : "div30"}>
           <MainHeader
@@ -2741,6 +2793,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
 
 
 
+                {!accessToken && (
                 <button
                   onClick={async e => {
                     if (accessToken) {
@@ -2756,11 +2809,13 @@ const DynamicVoiceChat = ({ type = "" }) => {
                 >
                   <div className="div8">+</div>
                 </button>
+                )}
               </>
             }
           />
         </div>
       </div>
+      )}
       {(isInitialising || isLoading || (!introMessageData && !introMessage) || endStoryMutation.isPending) && (
         <div className="loader-load-spinner">
           <div className="div67">
@@ -2781,14 +2836,21 @@ const DynamicVoiceChat = ({ type = "" }) => {
           </div>
         </div>
       )}
-      {storyData &&
+      {/* {storyData &&
         isModalOpen &&
         (accessToken ? (
           <ReportEditorAuth title={storyData?.title} name={firstName} location={storyData?.location} onSave={onEditorSave} stopAllAudio={stopAllAudio} storyData={storyData} isLoading={isLoading} setIsLoading={setIsLoading} fileErrorText={fileErrorText} setFileErrorText={setFileErrorText} isSaving={isSaving} />
         ) : (
           <ReportEditor onClose={closeModal} onSave={onEditorSave} disabled={isLoading || isSaving} />
-        ))}
-      <div className={`${accessToken ? "div72" : ""}`}>
+        ))} */}
+
+       {storyData &&
+        isModalOpen &&
+       (
+          <ReportEditor onClose={closeModal} onSave={onEditorSave} disabled={isLoading || isSaving} />
+        )}
+        
+      <div className={`${accessToken ? "div72" : ""} flex-1 flex flex-col`}>
         {shouldFetchChatSession && (
           <button
             onClick={() => {
@@ -2803,7 +2865,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
           </button>
         )}
         <HiddenRecorder />
-        <div className={`${accessToken ? "div33-a" : "div33"} div9`}>
+        <div className={`${accessToken ? "div33-a" : "div33"} div9 flex-1`}>
           {!showHomepage && (
             <ul className="div34">
               {chatHistory &&
@@ -3026,7 +3088,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
               )}
 
               {![sessionFlowName.ParentPerceptionSurvey].includes(activeFlowRoute) && (
-                <div className="div19">
+                <div className="div13">
                   <ChatMessage
                     botNameToDisplay={botNameToDisplay}
                     userType="bot"
@@ -3133,7 +3195,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
         <Notification />
 
         {(!showFileInput || showFileInput === null) && !isLoading && !endStoryMutation.isPending && (llmError === "" || !llmError) && Array.isArray(chatHistory) && chatHistory.some(item => item && Object.keys(item).length > 0) && (
-          <div className="chat-bottom-docked-container">
+          <div className={`chat-bottom-docked-container ${accessToken ? "chat-bottom-docked-container--with-sidebar" : ""}`}>
             {shouldShowMCQ && (
               <MultipleChoiceQuestions
                 validations={activeValidations}
@@ -3240,6 +3302,20 @@ const DynamicVoiceChat = ({ type = "" }) => {
         )}
       </div>
     </>
+  )
+
+  if (!accessToken) return mainContent
+
+  return (
+    <div className="flex min-h-screen">
+      <LoggedInChatSidebar
+        userName={firstName}
+        onNewChat={() => resetChat()}
+        onProfile={handleLoggedInProfile}
+        onLogout={handleLoggedInLogout}
+      />
+      <div className="flex-1 min-w-0 flex flex-col min-h-screen">{mainContent}</div>
+    </div>
   )
 }
 

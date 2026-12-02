@@ -14,6 +14,8 @@ export const INITIAL_STATE = (set, get, store) => ({
   profileId: null,
   state: null,
   userId: null,
+  elevateUserId: null,
+
 
   setIpZipCode: ipZipCode => set({ ipZipCode }),
 
@@ -49,8 +51,11 @@ export const INITIAL_STATE = (set, get, store) => ({
 
   setIpCountry: ipCountry => set({ ipCountry }),
 
+  // reset: () => {
+  //   set(store.getInitialState())
+  // },
   reset: () => {
-    console.log(store.getInitialState(), "initial_state")
-    set(store.getInitialState())
+      set(INITIAL_STATE(set, get))
   },
+  setElevateUserId: elevateUserId => set({ elevateUserId }),
 })

@@ -156,8 +156,11 @@ export const INITIAL_STATE = (set, get, store) => ({
     getProjectId: () => get().projectId,
 
   
-    reset: () => {
-      set(store.getInitialState())
-    },
+     // reset: () => {
+  //   set(store.getInitialState())
+  // },
+  reset: () => {
+      set(INITIAL_STATE(set, get))
+  }
   })
   

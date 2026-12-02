@@ -64,7 +64,7 @@ export function useChatWebhook(url: string, options: UseChatWebhookOptions = {})
       ws.current.onclose = event => {
         setIsConnected(false)
         if (onClose) onClose(event)
-
+        if (event.code === 4009) return // server refused this socket: never reconnect
         // Reconnect logic
         if (reconnect && reconnectCount.current < reconnectAttempts) {
           reconnectCount.current = reconnectCount.current + 1

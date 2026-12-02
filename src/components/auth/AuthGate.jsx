@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom"
 import { BiLoader } from "react-icons/bi"
 import { getFlowInfoApi } from "../../api/endpoints"
 import { URL_PARAMS } from "../../constants/urls"
+import { AUTH_EVENT_EXPIRED, GATE_STATUS, LOGIN_CONFIG } from "../../constants/auth"
 import {
   useChatDataLocalStore,
   useChatDataSessionStore,
@@ -45,27 +46,27 @@ export default function AuthGate({ children }) {
   const [searchParams] = useSearchParams()
   const flow = searchParams.get(URL_PARAMS.FLOW)
   const [reloadKey, setReloadKey] = useState(0)
-  const [gate, setGate] = useState({ status: "loading" })
+  const [gate, setGate] = useState({ status: GATE_STATUS.LOADING })
 
   // Fired by the axios interceptor when a stored token is rejected with 401
   useEffect(() => {
     const onExpired = event => {
       if (event.detail?.flow === flow) setReloadKey(key => key + 1)
     }
-    window.addEventListener("mitra:auth-expired", onExpired)
-    return () => window.removeEventListener("mitra:auth-expired", onExpired)
+    window.addEventListener(AUTH_EVENT_EXPIRED, onExpired)
+    return () => window.removeEventListener(AUTH_EVENT_EXPIRED, onExpired)
   }, [flow])
 
   useEffect(() => {
     if (!flow) {
-      setGate({ status: "ready" })
+      setGate({ status: GATE_STATUS.READY })
       return
     }
 
     let cancelled = false
     // Shared-state writes are allowed only while this resolution is still the current one.
     const isCurrent = () => !cancelled
-    setGate({ status: "loading" })
+    setGate({ status: GATE_STATUS.LOADING })
 
     async function resolve() {
       let loginConfig
@@ -73,37 +74,37 @@ export default function AuthGate({ children }) {
         const info = await getFlowInfoApi(flow)
         loginConfig = info?.login_config
       } catch {
-        return { status: "ready" }
+        return { status: GATE_STATUS.READY }
       }
 
-      if (!loginConfig || loginConfig === "not_required") {
+      if (!loginConfig || loginConfig === LOGIN_CONFIG.NOT_REQUIRED) {
         if (isCurrent()) clearAccountForGuest()
-        return { status: "ready" }
+        return { status: GATE_STATUS.READY }
       }
 
       const token = getFlowToken(flow)
       if (token) {
         try {
           const profile = await verifyElevateToken(token)
-          if (!isCurrent()) return { status: "stale" }
+          if (!isCurrent()) return { status: GATE_STATUS.STALE }
           await activateSession({ flow, token, profile })
-          return { status: "ready" }
+          return { status: GATE_STATUS.READY }
         } catch (error) {
-          if (!isCurrent()) return { status: "stale" }
+          if (!isCurrent()) return { status: GATE_STATUS.STALE }
           if (error?.response?.status === 401) clearFlowToken(flow)
         }
       }
 
-      if (!isCurrent()) return { status: "stale" }
+      if (!isCurrent()) return { status: GATE_STATUS.STALE }
       clearAccountForGuest()
-      if (loginConfig === "mandatory") return { status: "redirect" }
-      if (hasGuestChoice(flow)) return { status: "ready" }
-      return { status: "login" }
+      if (loginConfig === LOGIN_CONFIG.MANDATORY) return { status: GATE_STATUS.REDIRECT }
+      if (hasGuestChoice(flow)) return { status: GATE_STATUS.READY }
+      return { status: GATE_STATUS.LOGIN }
     }
 
     resolve().then(next => {
-      if (cancelled || next.status === "stale") return
-      if (next.status === "redirect") {
+      if (cancelled || next.status === GATE_STATUS.STALE) return
+      if (next.status === GATE_STATUS.REDIRECT) {
         const preferredLanguage = useSiteDataSessionStore.getState().chatLanguage
         window.location.href = buildWrapperLoginUrl({ flow, preferredLanguage })
         return
@@ -116,7 +117,7 @@ export default function AuthGate({ children }) {
     }
   }, [flow, reloadKey])
 
-  if (gate.status === "loading" || gate.status === "redirect") {
+  if (gate.status === GATE_STATUS.LOADING || gate.status === GATE_STATUS.REDIRECT) {
     return (
       <div className="loader-load-spinner">
         <div className="div67">
@@ -126,13 +127,13 @@ export default function AuthGate({ children }) {
     )
   }
 
-  if (gate.status === "login") {
+  if (gate.status === GATE_STATUS.LOGIN) {
     return (
       <LoginGate
         flow={flow}
         onContinueAsGuest={() => {
           markGuestChoice(flow)
-          setGate({ status: "ready" })
+          setGate({ status: GATE_STATUS.READY })
         }}
       />
     )

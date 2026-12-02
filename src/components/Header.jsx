@@ -2,8 +2,8 @@ import { useTranslation } from "react-i18next"
 import { FaArrowLeftLong } from "react-icons/fa6"
 import LanguageSelector from "./LanguageSelector"
 import useSiteDataSessionStore from "store/slices/siteData/siteDataSession"
+import { ILLUSTRATION_URL } from "../constants/auth"
 
-const DEFAULT_IMAGE = "https://mohini-static.shikshalokam.org/fe-images/PNG/Shikshalokam/innovationpana-1@2x.png"
 
 // title, image and onBack are optional. With none passed, output matches the original header.
 const Header = ({
@@ -18,7 +18,7 @@ const Header = ({
 
   const chatLanguage = useSiteDataSessionStore(state => state.chatLanguage)
   const heading = title ?? t("welcome_heading1")
-  const imageSrc = image ?? DEFAULT_IMAGE
+  const imageSrc = image ?? ILLUSTRATION_URL
   const showLanguage = !!languageButtonSelect && ![null, ""].includes(languageButtonSelect)
 
   if (isDesktop) {

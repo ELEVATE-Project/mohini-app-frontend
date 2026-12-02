@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { BiLoader } from "react-icons/bi"
 import ROUTES from "../../url"
 import { URL_PARAMS } from "../../constants/urls"
@@ -15,6 +16,7 @@ const SUPPORTED_LANGUAGES = Object.values(LANGUAGE_ENUMS)
 function SsoHandoff() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
@@ -76,8 +78,8 @@ function SsoHandoff() {
   if (failed) {
     return (
       <div className="h-screen w-screen flex flex-col items-center justify-center gap-2 text-slate-700">
-        <p className="text-xl font-semibold">Login failed</p>
-        <p className="text-sm">Redirecting you to the home page…</p>
+        <p className="text-xl font-semibold">{t("ssoLoginFailed")}</p>
+        <p className="text-sm">{t("ssoRedirectingHome")}</p>
       </div>
     )
   }

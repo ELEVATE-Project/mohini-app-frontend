@@ -14,7 +14,7 @@ import { useTranslation } from "react-i18next"
 import LoginOptions from "./auth/LoginOptions"
 import ROUTES from "../url"
 import useUrlFlow from "../hooks/useUrlFlow"
-
+import {LOGIN_CONFIG} from "../constants/auth"
 // Flows that open their own routes instead of common-chat. The login gate does not
 // cover these, so they keep their original behaviour.
 const NON_GATED_FLOWS = [sessionFlowName.ParentPerceptionSurvey, sessionFlowName.ListeningActivity]
@@ -88,10 +88,10 @@ const LanguageSelectionGrid = ({ usecaseType }) => {
     // Only flows that open common-chat are gated. Other flows behave as before.
     const opensGatedChat = !!urlFlow && !NON_GATED_FLOWS.includes(urlFlow)
     const loginConfig = flowInfo?.login_config
-    const needsLogin = opensGatedChat && (loginConfig === "mandatory" || loginConfig === "optional") && !getFlowToken(urlFlow)
+    const needsLogin = opensGatedChat && (loginConfig === LOGIN_CONFIG.MANDATORY || loginConfig === LOGIN_CONFIG.OPTIONAL) && !getFlowToken(urlFlow)
 
     if (needsLogin) {
-      if (loginConfig === "mandatory") {
+      if (loginConfig === LOGIN_CONFIG.MANDATORY) {
         window.location.href = buildWrapperLoginUrl({ flow: urlFlow, preferredLanguage: langValue })
         return
       }

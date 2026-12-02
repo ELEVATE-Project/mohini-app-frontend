@@ -4,11 +4,8 @@ import { FaArrowLeftLong } from "react-icons/fa6"
 import LanguageSelector from "../LanguageSelector"
 import LoginOptions from "./LoginOptions"
 import ROUTES from "../../url"
+import { ILLUSTRATION_URL } from "../../constants/auth"
 import { useSiteDataSessionStore } from "../../store"
-
-// TODO: move to translation.json once the key is agreed
-const MITRA_TITLE = "Mitra: Amplifying Voices, Capturing Impact"
-const ILLUSTRATION = "https://mohini-static.shikshalokam.org/fe-images/PNG/Shikshalokam/innovationpana-1@2x.png"
 
 export default function LoginGate({ flow, onContinueAsGuest }) {
   const navigate = useNavigate()
@@ -21,8 +18,8 @@ export default function LoginGate({ flow, onContinueAsGuest }) {
       <section className="hidden md:flex flex-col px-10 py-6 min-w-0">
         <img src={t("pageLogo")} alt="shikshagraha" className="h-[60px] w-[200px] object-contain object-left" />
         <div className="flex flex-1 flex-col items-center justify-center gap-6">
-          <h1 className="text-center text-xl font-semibold text-slate-800">{MITRA_TITLE}</h1>
-          <img src={ILLUSTRATION} alt="" className="w-[360px] max-w-full h-auto" />
+          <h1 className="text-center text-xl font-semibold text-slate-800">{t("welcome_heading1")}</h1>
+          <img src={ILLUSTRATION_URL} alt="" className="w-[360px] max-w-full h-auto" />
         </div>
       </section>
 
@@ -45,8 +42,8 @@ export default function LoginGate({ flow, onContinueAsGuest }) {
 
         {/* Mobile only: title and illustration centred above the buttons */}
         <div className="flex flex-1 flex-col items-center justify-center gap-6 px-6 md:hidden">
-          <h1 className="text-center text-lg font-semibold text-slate-800">{MITRA_TITLE}</h1>
-          <img src={ILLUSTRATION} alt="" className="w-[60%] max-w-[260px] h-auto object-contain" />
+          <h1 className="text-center text-lg font-semibold text-slate-800">{t("welcome_heading1")}</h1>
+          <img src={ILLUSTRATION_URL} alt="" className="w-[60%] max-w-[260px] h-auto object-contain" />
         </div>
 
         {/* Buttons: pinned to the bottom on mobile, centred on web */}

@@ -171,5 +171,7 @@
     "thankYouLoaderMessage":"Thank you for taking the time to answer these questions. Please wait...",
     "SuccessfullySubmittedMessage":"Thank you for taking the time to answer these questions. Your responses have been successfully submitted.",
     "login": "Login",
-    "continueAsGuest": "Continue as Guest"
+    "continueAsGuest": "Continue as Guest",
+    "ssoLoginFailed": "Login failed",
+    "ssoRedirectingHome": "Redirecting you to the home page…"
     }

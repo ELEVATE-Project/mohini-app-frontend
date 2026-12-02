@@ -145,5 +145,9 @@
   "shiksha_samvad_homepageList": "মিত্রের সাথে চ্যাটিং শুরু করুন",
   "shiksha_samvad_homepageList1": "আপনার অভিজ্ঞতা ও ভাবনা মিত্রের সাথে ভাগ করে নিন।",
   "shiksha_samvad_homepageList2": "আপনার প্রতিক্রিয়া জমা দিন",
-  "xylemx_entrepreneurship_development_PPsCompletionMessage": "<div class='text-class'>আপনার নিজের এবং আপনার স্টার্টআপ সম্পর্কে জানানোর জন্য আপনাকে অসংখ্য ধন্যবাদ। আমরা আপনার জন্য শুভকামনা জানাই। আমরা আপনার সাথে পুনরায় যোগাযোগ করতে এবং আপনার যাত্রাপথে সহায়তা করতে আগ্রহী।</div>"
+  "xylemx_entrepreneurship_development_PPsCompletionMessage": "<div class='text-class'>আপনার নিজের এবং আপনার স্টার্টআপ সম্পর্কে জানানোর জন্য আপনাকে অসংখ্য ধন্যবাদ। আমরা আপনার জন্য শুভকামনা জানাই। আমরা আপনার সাথে পুনরায় যোগাযোগ করতে এবং আপনার যাত্রাপথে সহায়তা করতে আগ্রহী।</div>",
+  "ssoLoginFailed": "লগইন ব্যর্থ হয়েছে",
+  "ssoRedirectingHome": "আপনাকে হোম পেজে রিডাইরেক্ট করা হচ্ছে…",
+  "login": "লগইন",
+  "continueAsGuest": "অতিথি হিসেবে চালিয়ে যান"
 }

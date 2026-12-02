@@ -132,7 +132,11 @@ function ChatContainer() {
     } catch (error) {
       console.error("Error during initial setup:", error)
       if (error?.status === 409) {
-        console.log("This account is linked to another user. Please contact support.")
+        navigate(ROUTES.SHIKSHAGRAHA_REPOSITORY, {
+          replace: true,
+          state: { notice: "This account is linked to another user. Please contact support." },
+          })
+        return     
       }
       navigate(ROUTES.SHIKSHAGRAHA_REPOSITORY)
       setIsLoading(false)

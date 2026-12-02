@@ -149,5 +149,7 @@
   "ssoLoginFailed": "লগইন ব্যর্থ হয়েছে",
   "ssoRedirectingHome": "আপনাকে হোম পেজে রিডাইরেক্ট করা হচ্ছে…",
   "login": "লগইন",
-  "continueAsGuest": "অতিথি হিসেবে চালিয়ে যান"
+  "continueAsGuest": "অতিথি হিসেবে চালিয়ে যান",
+  "chooseOneOption": "১টি বিকল্প বেছে নিন:",
+  "chooseUpToOptions": "সর্বোচ্চ {{maxChoices}}টি বিকল্প বেছে নিন:"
 }

@@ -120,6 +120,8 @@
   "one_million_youth_PPsCompletionMessage": "<div class='text-class'>ఈ ప్రశ్నలకు సమాధానమివ్వడానికి సమయం కేటాయించినందుకు ధన్యవాదాలు.</div>",
   "thankYouLoaderMessage":"ఈ ప్రశ్నలకు సమాధానం ఇవ్వడానికి సమయం కేటాయించినందుకు ధన్యవాదాలు. దయచేసి వేచి ఉండండి...",
   "SuccessfullySubmittedMessage":"ఈ ప్రశ్నలకు సమాధానం ఇవ్వడానికి సమయం కేటాయించినందుకు ధన్యవాదాలు. మీ సమాధానాలు విజయవంతంగా సమర్పించబడ్డాయి.",
+  "chooseOneOption": "1 ఎంపికను ఎంచుకోండి:",
+  "chooseUpToOptions": "గరిష్ఠంగా {{maxChoices}} ఎంపికలను ఎంచుకోండి:",
   "login": "లాగిన్",
   "continueAsGuest": "అతిథిగా కొనసాగండి",
   "ssoLoginFailed": "లాగిన్ విఫలమైంది",

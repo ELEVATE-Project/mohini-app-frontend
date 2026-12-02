@@ -22,10 +22,11 @@ export const isMCQEligible = response => {
 /**
  * Extracts the appropriate question text from a bot response according to priority:
  * 1. translated_bot_question, when non-empty string for active language
- * 2. first_bot_question, when non-empty string
- * 3. translated_bot_message, when non-empty string (subsequent chat steps)
+ * 2. translated_bot_message, when non-empty string (subsequent chat steps)
+ * 3. first_bot_question, when non-empty string
  * 4. bot_message, when non-empty string (subsequent chat steps)
- * 5. introductory_message, as fallback when appropriate
+ * 5. bot_question, when non-empty string
+ * 6. introductory_message, as fallback when appropriate
  *
  * @param {Object|null|undefined} response - The API response object
  * @returns {string} The question text or empty string
@@ -36,11 +37,11 @@ export const extractMCQQuestionText = response => {
   if (typeof response.translated_bot_question === "string" && response.translated_bot_question.trim()) {
     return response.translated_bot_question.trim()
   }
-  if (typeof response.first_bot_question === "string" && response.first_bot_question.trim()) {
-    return response.first_bot_question.trim()
-  }
   if (typeof response.translated_bot_message === "string" && response.translated_bot_message.trim()) {
     return response.translated_bot_message.trim()
+  }
+  if (typeof response.first_bot_question === "string" && response.first_bot_question.trim()) {
+    return response.first_bot_question.trim()
   }
   if (typeof response.bot_message === "string" && response.bot_message.trim()) {
     return response.bot_message.trim()

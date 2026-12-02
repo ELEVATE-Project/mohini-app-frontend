@@ -1248,7 +1248,10 @@ const DynamicVoiceChat = ({ type = "" }) => {
     if (currentStepMeta && isMCQEligible(currentStepMeta)) {
       setActiveOperationType(STATE_MACHINE_OPERATION_TYPE.NON_LLM)
       setActiveValidations(currentStepMeta.validations)
-      const qText = extractMCQQuestionText(currentStepMeta) || currentStepMeta.bot_question || ""
+
+      const lastChatMsg = chatHistory[chatHistory.length - 1]
+      const lastBotMsg = lastChatMsg?.source === "bot" ? lastChatMsg.msg?.trim() : ""
+      const qText = lastBotMsg || extractMCQQuestionText(currentStepMeta) || currentStepMeta.bot_question || ""
       setActiveBotMessage(qText)
     } else if (currentStepMeta && currentStepMeta.operation_type === STATE_MACHINE_OPERATION_TYPE.LLM) {
       setActiveOperationType(STATE_MACHINE_OPERATION_TYPE.LLM)
@@ -1704,6 +1707,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
    */
   useEffect(() => {
     let survey_title = "PPsCompletionMessage"
+    let dynamic_survey_title
 
     const paramsMap = {
       [sessionFlowName.ShikshaSamvad]: "shiksha_samvad_",
@@ -1724,7 +1728,9 @@ const DynamicVoiceChat = ({ type = "" }) => {
     }
 
     if (paramsMap[activeFlowRoute]) {
-      survey_title = paramsMap[activeFlowRoute] + survey_title
+      dynamic_survey_title = paramsMap[activeFlowRoute] + survey_title
+    } else {
+      dynamic_survey_title = survey_title
     }
 
     const isLastMessageFromBot = chatHistory.length > 0 && chatHistory[chatHistory.length - 1]?.source === CONVERSATION_USER_TYPES.BOT
@@ -1761,10 +1767,10 @@ const DynamicVoiceChat = ({ type = "" }) => {
 
     // Fallback: existing popup, unchanged
     Swal.fire({
-      title: t(survey_title),
+      title:t([`config.${activeFlowRoute}.${survey_title}`, `config.default.${survey_title}`, dynamic_survey_title]),
       showCancelButton: false,
-      confirmButtonText: t("PPsCompletionCTA"),
-      showConfirmButton: ![sessionFlowName.ShikshaSamvad, sessionFlowName.DelhiShikshaSamvad, sessionFlowName.OdishaYouth, sessionFlowName.OdishaYouthAI, sessionFlowName.TelanganaPTMPilot, sessionFlowName.Bihar_PTM].includes(activeFlowRoute),
+      confirmButtonText: t([`config.${activeFlowRoute}.PPsCompletionCTA`, `config.default.PPsCompletionCTA`,"PPsCompletionCTA"]),
+      showConfirmButton: ![sessionFlowName.DelhiShikshaSamvad, sessionFlowName.OdishaYouth, sessionFlowName.OdishaYouthAI, sessionFlowName.TelanganaPTMPilot, sessionFlowName.Bihar_PTM].includes(activeFlowRoute),
       showCloseButton: false,
       allowEscapeKey: false,
       allowOutsideClick: false,

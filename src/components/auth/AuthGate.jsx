@@ -17,7 +17,7 @@ import { activateSession } from "../../auth/activateSession"
 import { buildWrapperLoginUrl } from "../../auth/wrapperUrl"
 import LoginGate from "./LoginGate"
 
-// Clears the account-specific identity in both the local and session stores.
+// Clears the account identity in both the local and session stores.
 // ChatContainer reads whichever store matches the current token, so both must be reset.
 function resetAuthenticatedIdentity() {
   for (const store of [useUserDataLocalStore, useUserDataSessionStore]) {
@@ -31,10 +31,13 @@ function resetAuthenticatedIdentity() {
   }
 }
 
-// Guest path: no account token, no account identity.
+// Guest path. Clears the account identity only if an account was present,
+// so a guest refresh keeps its profile and session.
 function clearAccountForGuest() {
-  useUserDataLocalStore.getState().setAccessToken(null)
-  resetAuthenticatedIdentity()
+  const local = useUserDataLocalStore.getState()
+  const hadAccount = Boolean(local.access_token || local.elevateUserId)
+  local.setAccessToken(null)
+  if (hadAccount) resetAuthenticatedIdentity()
 }
 
 // Wraps COMMON_CHAT and decides, per flow, whether chat may render.

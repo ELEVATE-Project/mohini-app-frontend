@@ -56,17 +56,17 @@ import Swal from "sweetalert2"
 import useCustomMediaQuery from "hooks/useCustomMediaQuery"
 import useSmartChatStorage from "hooks/useSmartChatStorage"
 import useUrlFlow from "../../hooks/useUrlFlow"
-import useUserDataLocalStore from "store/slices/userData/userDataLocal"
+import useUserDataSessionStore from "store/slices/userData/userDataSession"
 import useVoiceRecord, { default_wave_surfer_config } from "../interview-text-voice/useVoiceRecord"
 import WaveSurferPlayer from "../interview-text-voice/voice-player"
 import { apiClient } from "../../api/client"
 import CustomFormData from "../../components/Form/FormData"
 import LoggedInChatSidebar from "../../components/LoggedInChatSidebar"
-import { clearAllFlowTokens } from "../../auth/flowTokenStore"
 import { buildWrapperProfileUrl } from "../../auth/wrapperUrl"
 import MultipleChoiceQuestions from "../../components/MultipleChoiceQuestions/MultipleChoiceQuestions"
 import { isMCQEligible, extractMCQQuestionText } from "../../utils/mcqUtils"
 import { getDeviceEmail } from "../../utils/deviceId"
+import { logoutFlow, clearGuestChoice, setTabFlow } from "../../auth/flowTokenStore"
 
 const cookies = new Cookies()
 
@@ -134,7 +134,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
 
   // ========== useSelector Hooks ==========
   const [chatHistory, setChatHistory, removeChatHistory, getChatHistory] = useSmartChatStorage()
-  const accessToken = useUserDataLocalStore(state => state.access_token)
+  const accessToken = useUserDataSessionStore(state => state.access_token)
   const acceptedTnc = useUserStorage()(state => state.has_accepted_tnc)
   const botName = useChatStorage()(state => state.botName)
   const chatLanguage = useSiteDataSessionStore(state => state.chatLanguage)
@@ -2334,13 +2334,12 @@ const DynamicVoiceChat = ({ type = "" }) => {
     setLlmError("")
     setSessionId(null)
     setStrandStep(null)
-    const session = await getSessionDetails()
-    setSessionId(session.sessionid)
+    setProfileToUse(null)
+    setTabFlow(null)
     setIsChatVisible(false)
     setChatbotClickedOn("")
     setShowHomepage(true)
     setIsLoading(false)
-    // Reset the audio mute preference when a new chat is started.
     setDidUserMute(false)
 
     window.location.reload()
@@ -2760,7 +2759,9 @@ const DynamicVoiceChat = ({ type = "" }) => {
   }
 
   const handleLoggedInLogout = () => {
-    clearAllFlowTokens()
+    logoutFlow(storageFlow)
+    clearGuestChoice(storageFlow)
+    setTabFlow(null)
     clearFromStorage()
     navigate(ROUTES.SHIKSHAGRAHA_REPOSITORY, { replace: true })
     window.location.reload()
@@ -2768,7 +2769,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
 
   const handleLoggedInProfile = () => {
     window.location.href = buildWrapperProfileUrl({
-      flow: activeFlowRoute,
+      flow: storageFlow,
       preferredLanguage: chatLanguage,
       accessToken,
     })

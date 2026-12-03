@@ -2,33 +2,24 @@ import { SLICES_STORE_MAP } from "../store"
 import axiosInstance from "../utils/axios"
 import { useChatDataLocalStore, useChatDataSessionStore, useSiteDataLocalStore, useSiteDataSessionStore, useUserDataLocalStore, useUserDataSessionStore } from "../store"
 import env from "../utils/env"
+import { STORE_NAME_CONSTANTS } from "../store/constants"
 
 /**
- * Gets a storage slice (Zustand store) based on the slice name and storage type
- * @param {string} sliceName - The name of the storage slice to retrieve (e.g., 'siteData', 'userPreference')
- * @param {string|null} storageType - The type of storage ('sessionStorage' or 'localStorage'), or null for auto-detection based on accessToken
- * @returns {Object} The Zustand store instance for the specified slice
- * @description
- * This function dynamically loads and returns a Zustand store slice. It determines whether to use
- * the Local or Session variant of the store based on:
- * - If storageType is provided: uses the specified storage type
- * - If storageType is null: checks for accessToken - uses Local storage if token exists, Session storage otherwise
- * The function constructs the module path as: store/slices/{sliceName}/{sliceName}{Local|Session}.js
+ * Gets a storage slice (Zustand store).
+ * storageType "session" returns this tab's store (sessionStorage).
+ * storageType "localStorage" returns the shared store (localStorage).
+ * When storageType is not given, the accessToken no longer decides the store.
+ * Chat and user slices default to session so each tab keeps its own identity.
  */
-export const getStorageSlice = (sliceName, storageType = null, accessToken = undefined) => {
-  const LOCAL_STORAGE_SLICES = "local"
-  const SESSION_STORAGE_SLICES = "session"
-
-  let storage = null
-
-  if (typeof storageType == "string" && storageType !== "") {
-    storage = storageType === "sessionStorage" ? SESSION_STORAGE_SLICES : LOCAL_STORAGE_SLICES
-  } else {
-    storage = accessToken ? LOCAL_STORAGE_SLICES : SESSION_STORAGE_SLICES
-  }
-
-  const slice = SLICES_STORE_MAP[storage][sliceName]
-  return slice
+export const getStorageSlice = (sliceName, storageType = null) => {
+  const SESSION_SLICES = [STORE_NAME_CONSTANTS.USER_DATA, STORE_NAME_CONSTANTS.CHAT_DATA]
+  const storage =
+    storageType === "localStorage"
+      ? "local"
+      : storageType === "session" || SESSION_SLICES.includes(sliceName)
+        ? "session"
+        : "local"
+  return SLICES_STORE_MAP[storage][sliceName]
 }
 
 // Helper for exponential backoff with jitter
@@ -107,14 +98,15 @@ export const handleS3Upload = async (file, fileName, folderStructure, storyData,
 export function clearFromStorage() {
   try {
     console.log("clearing storage")
-    useChatDataLocalStore.setState(useChatDataLocalStore.getInitialState(), true)
+    // This tab's identity and chat state
     useChatDataSessionStore.setState(useChatDataSessionStore.getInitialState(), true)
-
+    useUserDataSessionStore.setState(useUserDataSessionStore.getInitialState(), true)
+    // Shared site state is cleared as before
     useSiteDataLocalStore.setState(useSiteDataLocalStore.getInitialState(), true)
     useSiteDataSessionStore.setState(useSiteDataSessionStore.getInitialState(), true)
-
+    // Legacy shared login data from the old flow. Nothing reads it now.
     useUserDataLocalStore.setState(useUserDataLocalStore.getInitialState(), true)
-    useUserDataSessionStore.setState(useUserDataSessionStore.getInitialState(), true)
+    useChatDataLocalStore.setState(useChatDataLocalStore.getInitialState(), true)
   } catch (error) {
     console.error("Error while clearing: ", error)
   }

@@ -57,7 +57,7 @@ import Swal from "sweetalert2"
 import UploadImages from "./upload-images"
 import useCustomMediaQuery from "hooks/useCustomMediaQuery"
 import useSmartChatStorage from "hooks/useSmartChatStorage"
-import useUserDataLocalStore from "store/slices/userData/userDataLocal"
+import useUserDataSessionStore from "store/slices/userData/userDataSession"
 import useVoiceRecord, { default_wave_surfer_config } from "../interview-text-voice/useVoiceRecord"
 import WaveSurferPlayer from "../interview-text-voice/voice-player"
 import { getChatsFromDB } from "../../api/endpoints/chat_flow"
@@ -147,7 +147,7 @@ const ShikshalokamVoiceBasedChat = ({ type = "", variant = "" }) => {
   const [searchParams] = useSearchParams()
   const { t } = useTranslation()
 
-  const accessToken = useUserDataLocalStore(state => state.access_token)
+  const accessToken = useUserDataSessionStore(state => state.access_token)
 
   const acceptedTnc = useUserStorage()(state => state.has_accepted_tnc)
   const botName = useChatStorage()(state => state.botName)
@@ -3411,7 +3411,7 @@ function ChatMessage({ userType, message, name, recording, handleOnSpeaking, han
 }
 
 const uploadImage = (formData, setError, navigate, setIsLoading, setFiles) => {
-  const accessToken = useUserDataLocalStore.getState().getAccessToken()
+  const accessToken = useUserDataSessionStore.getState().access_token
   return new Promise(async (resolve, reject) => {
     try {
       setIsLoading(true)

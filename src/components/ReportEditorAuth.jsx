@@ -1,13 +1,13 @@
 import { useEffect, useRef } from "react"
 import UploadImages from "pages/ShikshalokamVoiceChat/upload-images"
-import { useUserDataLocalStore } from "../store"
+import { useUserDataSessionStore } from "../store"
 import { useTranslation } from "react-i18next"
 
 const ReportEditorAuth = ({ title, name, location, onSave, stopAllAudio, storyData, isLoading, setIsLoading, fileErrorText, setFileErrorText, isSaving }) => {
   const { t } = useTranslation()
 
   const editorContainerRef = useRef(null)
-  const accessToken = useUserDataLocalStore(state => state.access_token)
+  const accessToken = useUserDataSessionStore(state => state.access_token)
 
   useEffect(() => {
     stopAllAudio()

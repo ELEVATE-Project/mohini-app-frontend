@@ -151,5 +151,7 @@
   "login": "লগইন",
   "continueAsGuest": "অতিথি হিসেবে চালিয়ে যান",
   "chooseOneOption": "১টি বিকল্প বেছে নিন:",
-  "chooseUpToOptions": "সর্বোচ্চ {{maxChoices}}টি বিকল্প বেছে নিন:"
+  "chooseUpToOptions": "সর্বোচ্চ {{maxChoices}}টি বিকল্প বেছে নিন:",
+  "thankYouLoaderMessage": "এই প্রশ্নগুলির উত্তর দেওয়ার জন্য সময় দেওয়ায় ধন্যবাদ। অনুগ্রহ করে অপেক্ষা করুন...",
+  "SuccessfullySubmittedMessage": "এই প্রশ্নগুলির উত্তর দেওয়ার জন্য সময় দেওয়ায় ধন্যবাদ। আপনার উত্তরগুলি সফলভাবে জমা দেওয়া হয়েছে।"
 }

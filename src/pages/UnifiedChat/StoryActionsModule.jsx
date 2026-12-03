@@ -19,7 +19,7 @@ import { sessionFlowName } from "../../constants/session"
 import { getStoryBySessionAPI } from "api/endpoints"
 import { useSiteDataSessionStore } from "store"
 import { useChatStorage, useStorage } from "hooks/useStorage"
-import { useUserDataLocalStore } from "store"
+import { useUserDataSessionStore } from "store"
 
 // Reusable partialUpdateMedia function
 
@@ -32,7 +32,7 @@ export const PhotoUploadSection = ({ storyData, files, setFiles, isLoading, setI
   const sessionId = useChatStorage()(state => state.sessionId)
   const storageFlow = useChatStorage()(state => state.flow)
   const chatLanguage = useSiteDataSessionStore(state => state.chatLanguage)
-  const accessToken = useUserDataLocalStore(state => state.access_token)
+  const accessToken = useUserDataSessionStore(state => state.access_token)
 
   const fileExceedText = t("fileExceedText")
   const fileSizeText = t("fileSizeText")
@@ -283,7 +283,7 @@ export const EditStoryModal = ({ isModalOpen, closeModal, storyData, editorCopyC
 
   const sessionId = useChatStorage()(state => state.sessionId)
   const storageFlow = useChatStorage()(state => state.flow)
-  const accessToken = useUserDataLocalStore(state => state.access_token)
+  const accessToken = useUserDataSessionStore(state => state.access_token)
 
   const handleSetIsLoading = value => {
     setIsLoading(value)

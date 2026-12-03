@@ -1,14 +1,10 @@
 import { clearFlowToken, getFlowToken } from "./flowTokenStore"
+import { getTabAuthToken } from "./tabAuth"
 import { getDeviceEmail } from "../utils/deviceId"
+import { TOKEN_CHECK_PATHS, NO_TOKEN_PATHS } from "../constants/auth"
 
 // Active flow is read from the URL, the same way the chat routes read it.
 const currentFlow = () => new URLSearchParams(window.location.search).get("flow")
-
-// Only the profile check decides whether the login is still valid.
-const TOKEN_CHECK_PATHS = ["/api/get-profile-details/", "/api/profile/"]
-
-// Endpoints that never get x-auth-token. Storymedia is excluded on purpose.
-const NO_TOKEN_PATHS = ["/api/storymedia/"]
 
 const matchesAny = (config, paths) => paths.some(path => (config?.url || "").includes(path))
 
@@ -32,9 +28,9 @@ export function attachAuthInterceptors(instance) {
     // 2. Endpoints that never take an account token.
     if (matchesAny(config, NO_TOKEN_PATHS)) return config
 
-    // 3. Account token, recorded so a later 401 is checked against the same login.
+    // 3. Account token. Only a tab that is logged in for this flow sends it.
     const flow = currentFlow()
-    const token = getFlowToken(flow)
+    const token = getTabAuthToken(flow)
 
     if (token) {
       config.headers = config.headers || {}

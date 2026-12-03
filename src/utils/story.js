@@ -2,7 +2,7 @@ import { createStoryMediaApi } from "api/endpoints"
 import { handleS3Upload } from "../services/storage_service"
 import { URL_PARAMS } from "../constants/urls"
 import { EDITOR_BLOCK_TYPE, EDITOR_CONFIG_TYPE } from "../constants/editor"
-import { useUserDataLocalStore } from "../store"
+import { useUserDataSessionStore } from "../store"
 import axiosInstance from "./axios"
 import i18n from "../i18n"
 
@@ -85,7 +85,7 @@ export function extractStoryData(editorConfig, blocks) {
 }
 
 function uploadImage(formData) {
-  const accessToken = useUserDataLocalStore.getState().getAccessToken()
+  const accessToken = useUserDataSessionStore.getState().access_token
   return new Promise((resolve, reject) => {
     createStoryMediaApi({
       token: accessToken,
@@ -134,7 +134,7 @@ export const handleMultipleUploads = async (e, storyData, files, sessionId, maxI
     }
   }
   const currentFiles = [...files]
-  const accessToken = useUserDataLocalStore.getState().getAccessToken()
+  const accessToken = useUserDataSessionStore.getState().access_token
 
   if (currentFiles?.length + filesArray.length > maxImages) {
     return {

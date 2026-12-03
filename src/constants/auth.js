@@ -13,6 +13,7 @@ export const DEVICE = {
 export const TOKEN_STORAGE = {
   LOGIN_PREFIX: "mitra_auth:",
   GUEST_CHOICE_PREFIX: "mitra_guest:",
+  TAB_FLOW_KEY:"mitra_tab_flow"
 }
 
 export const AUTH_EVENT_EXPIRED = "mitra:auth-expired"

@@ -1,21 +1,15 @@
 import { apiClient } from "../client"
 import { API_ENDPOINTS } from "constants/urls"
-import useUserDataLocalStore from "store/slices/userData/userDataLocal"
+import { getTabAuthToken } from "../../auth/tabAuth"
 
-/**
- * Login API endpoint
- * @param {Object} data - Login credentials
- * @param {string} data.email - User email address
- * @param {string} data.password - User password
- * @returns {Promise<Object>} Response data containing access token and user information
- */
 export const loginApi = async data => {
   const response = await apiClient.post(API_ENDPOINTS.LOGIN, data)
   return response.data
 }
 
-export const logoutApi = async () => {
-  const accessToken = useUserDataLocalStore.getState().getAccessToken()
+// Logout is per flow. Only a tab that is logged in for the flow sends its token.
+export const logoutApi = async flow => {
+  const accessToken = getTabAuthToken(flow)
   const headers = {}
 
   if (accessToken) {

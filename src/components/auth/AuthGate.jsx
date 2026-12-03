@@ -1,67 +1,101 @@
 import { useEffect, useState } from "react"
-import { useSearchParams } from "react-router-dom"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import { BiLoader } from "react-icons/bi"
 import { getFlowInfoApi } from "../../api/endpoints"
 import { URL_PARAMS } from "../../constants/urls"
 import { AUTH_EVENT_EXPIRED, GATE_STATUS, LOGIN_CONFIG } from "../../constants/auth"
-import {
-  useChatDataLocalStore,
-  useChatDataSessionStore,
-  useSiteDataSessionStore,
-  useUserDataLocalStore,
-  useUserDataSessionStore,
-} from "../../store"
-import { clearFlowToken, getFlowToken, hasGuestChoice, markGuestChoice } from "../../auth/flowTokenStore"
+import ROUTES from "../../url"
+import { useChatDataSessionStore, useSiteDataSessionStore, useUserDataSessionStore } from "../../store"
+import { clearFlowToken, getFlowToken, hasGuestChoice, markGuestChoice, tokenKey } from "../../auth/flowTokenStore"
 import { verifyElevateToken } from "../../auth/verifyElevateToken"
 import { activateSession } from "../../auth/activateSession"
 import { buildWrapperLoginUrl } from "../../auth/wrapperUrl"
 import LoginGate from "./LoginGate"
 
-// Clears the account identity in both the local and session stores.
-// ChatContainer reads whichever store matches the current token, so both must be reset.
-function resetAuthenticatedIdentity() {
-  for (const store of [useUserDataLocalStore, useUserDataSessionStore]) {
-    const state = store.getState()
-    state.setProfileId(null)
-    state.setCompanyName("")
-    state.setElevateUserId?.(null)
-  }
-  for (const store of [useChatDataLocalStore, useChatDataSessionStore]) {
-    store.getState().setSessionId(null)
+// Which URL flow this tab's session belongs to. Stored in sessionStorage, so it is per tab.
+// Needed because the chat store's flow can be a child flow instead of the URL flow.
+const TAB_FLOW_KEY = "mitra_tab_flow"
+
+function getTabFlow() {
+  try {
+    return sessionStorage.getItem(TAB_FLOW_KEY)
+  } catch {
+    return null
   }
 }
 
-// Guest path. Clears the account identity only if an account was present,
-// so a guest refresh keeps its profile and session.
-function clearAccountForGuest() {
-  const local = useUserDataLocalStore.getState()
-  const hadAccount = Boolean(local.access_token || local.elevateUserId)
-  local.setAccessToken(null)
-  if (hadAccount) resetAuthenticatedIdentity()
+function setTabFlow(flow) {
+  try {
+    if (flow) sessionStorage.setItem(TAB_FLOW_KEY, flow)
+    else sessionStorage.removeItem(TAB_FLOW_KEY)
+  } catch {
+    // sessionStorage unavailable: the tab cannot be restored on refresh, and the gate runs again
+  }
 }
 
-// Wraps COMMON_CHAT and decides, per flow, whether chat may render.
-// not_required (or flow info unavailable): chat renders as before (guest path).
-// Valid token: verify, activate session, render chat.
-// mandatory without token: redirect to the wrapper.
-// optional without token: show LoginGate (Login or Continue as Guest).
+// True when this tab already has a session for this flow. The gate then does nothing,
+// so a refresh restores the conversation with the identity it already had.
+function tabHasSession(flow) {
+  return getTabFlow() === flow && Boolean(useChatDataSessionStore.getState().sessionId)
+}
+
+// Clears this tab's identity and chat session. Shared localStorage data is not touched.
+function resetTabSession(flow = null) {
+  useUserDataSessionStore.setState(useUserDataSessionStore.getInitialState(), true)
+  useChatDataSessionStore.setState(useChatDataSessionStore.getInitialState(), true)
+  if (flow) useChatDataSessionStore.getState().setFlow(flow)
+  setTabFlow(flow)
+}
+
+// Wraps COMMON_CHAT and decides, per flow and per tab, whether chat may render.
+// Tab already has a session for this flow: restore it as it is.
+// Valid token for this flow: start the tab as logged in.
+// No token, not_required: chat renders as a guest.
+// No token, optional: show LoginGate (Login or Continue as Guest).
+// No token, mandatory: redirect to the wrapper.
 export default function AuthGate({ children }) {
   const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
   const flow = searchParams.get(URL_PARAMS.FLOW)
   const [reloadKey, setReloadKey] = useState(0)
   const [gate, setGate] = useState({ status: GATE_STATUS.LOADING })
 
-  // Fired by the axios interceptor when a stored token is rejected with 401
+  // 401 on the stored login. Only a tab that was logged in is reset and re-gated.
+  // A guest tab that sent the shared token keeps its guest session.
   useEffect(() => {
     const onExpired = event => {
-      if (event.detail?.flow === flow) setReloadKey(key => key + 1)
+      if (event.detail?.flow !== flow) return
+      if (!useUserDataSessionStore.getState().access_token) return
+      resetTabSession(flow)
+      setReloadKey(key => key + 1)
     }
     window.addEventListener(AUTH_EVENT_EXPIRED, onExpired)
     return () => window.removeEventListener(AUTH_EVENT_EXPIRED, onExpired)
   }, [flow])
 
+  // Logout in another tab removes this flow's token. A logged-in tab on this flow clears its
+  // identity and goes to the home page to log in again. Guest tabs are not affected.
+  useEffect(() => {
+    if (!flow) return
+    const key = tokenKey(flow)
+    const onStorage = event => {
+      if (event.key !== key || event.newValue !== null) return
+      if (!useUserDataSessionStore.getState().access_token) return
+      resetTabSession()
+      navigate(ROUTES.SHIKSHAGRAHA_REPOSITORY, { replace: true })
+    }
+    window.addEventListener("storage", onStorage)
+    return () => window.removeEventListener("storage", onStorage)
+  }, [flow, navigate])
+
   useEffect(() => {
     if (!flow) {
+      setGate({ status: GATE_STATUS.READY })
+      return
+    }
+
+    // Tab already has a session for this flow: keep it, with its original identity.
+    if (tabHasSession(flow)) {
       setGate({ status: GATE_STATUS.READY })
       return
     }
@@ -77,11 +111,12 @@ export default function AuthGate({ children }) {
         const info = await getFlowInfoApi(flow)
         loginConfig = info?.login_config
       } catch {
+        if (isCurrent()) resetTabSession(flow)
         return { status: GATE_STATUS.READY }
       }
 
       if (!loginConfig || loginConfig === LOGIN_CONFIG.NOT_REQUIRED) {
-        if (isCurrent()) clearAccountForGuest()
+        if (isCurrent()) resetTabSession(flow)
         return { status: GATE_STATUS.READY }
       }
 
@@ -91,6 +126,8 @@ export default function AuthGate({ children }) {
           const profile = await verifyElevateToken(token)
           if (!isCurrent()) return { status: GATE_STATUS.STALE }
           await activateSession({ flow, token, profile })
+          if (!isCurrent()) return { status: GATE_STATUS.STALE }
+          setTabFlow(flow)
           return { status: GATE_STATUS.READY }
         } catch (error) {
           if (!isCurrent()) return { status: GATE_STATUS.STALE }
@@ -99,7 +136,7 @@ export default function AuthGate({ children }) {
       }
 
       if (!isCurrent()) return { status: GATE_STATUS.STALE }
-      clearAccountForGuest()
+      resetTabSession(flow)
       if (loginConfig === LOGIN_CONFIG.MANDATORY) return { status: GATE_STATUS.REDIRECT }
       if (hasGuestChoice(flow)) return { status: GATE_STATUS.READY }
       return { status: GATE_STATUS.LOGIN }

@@ -1,6 +1,6 @@
 import { bot_routes } from "../configure"
 import axiosInstance from "../utils/axios"
-import { getFlowToken } from "../auth/flowTokenStore"
+import { getTabAuthToken } from "../auth/tabAuth"
 
 
 const postWithoutAuth = async (body, endpoint) => {
@@ -39,7 +39,7 @@ export const getProfileDetails = async body => {
   const headers = {
     "Content-Type": "application/json",
   }
-  const token = getFlowToken(body?.latest_flow)
+  const token = getTabAuthToken(body?.latest_flow)
   if (token) headers["x-auth-token"] = token
   return await axiosInstance
     .post(`/api/profile/`, body, { headers })

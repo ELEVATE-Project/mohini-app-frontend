@@ -5,7 +5,7 @@ import { updateStoryMediaApi } from "api/endpoints"
 import { useChatStorage } from "hooks/useStorage"
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { useUserDataLocalStore } from "store"
+import { useUserDataSessionStore } from "store"
 
 const UploadImages = ({ storyData, access_token, isLoading, setIsLoading, showImages = false, fileErrorText, setFileErrorText }) => {
   const { t } = useTranslation()
@@ -13,7 +13,7 @@ const UploadImages = ({ storyData, access_token, isLoading, setIsLoading, showIm
 
   const [files, setFiles] = useState([])
 
-  const accessToken = useUserDataLocalStore(state => state.access_token)
+  const accessToken = useUserDataSessionStore(state => state.access_token)
   const sessionId = useChatStorage()(state => state.sessionId)
   const storageFlow = useChatStorage()(state => state.flow)
 

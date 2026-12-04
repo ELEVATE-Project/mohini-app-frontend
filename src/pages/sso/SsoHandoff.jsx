@@ -6,9 +6,9 @@ import ROUTES from "../../url"
 import { URL_PARAMS } from "../../constants/urls"
 import { LANGUAGE_ENUMS } from "../ShikshalokamVoiceChat/enum"
 import { activateSession } from "../../auth/activateSession"
-import { clearFlowToken, getFlowToken, saveFlowToken } from "../../auth/flowTokenStore"
+import { clearFlowToken, getFlowToken, saveFlowToken, setTabFlow } from "../../auth/flowTokenStore"
 import { verifyElevateToken } from "../../auth/verifyElevateToken"
-import { clearFromStorage } from "../../services/storage_service"
+import { useChatDataSessionStore, useUserDataSessionStore } from "../../store"
 
 const SUPPORTED_LANGUAGES = Object.values(LANGUAGE_ENUMS)
 
@@ -65,8 +65,11 @@ function SsoHandoff() {
         data: error?.response?.data,
         stack: error?.stack,
       })
+      // Failed login resets only this tab: its flow token, tab flow, and identity/chat session.
       clearFlowToken(flow)
-      clearFromStorage()
+      setTabFlow(null)
+      useUserDataSessionStore.setState(useUserDataSessionStore.getInitialState(), true)
+      useChatDataSessionStore.setState(useChatDataSessionStore.getInitialState(), true)
       setFailed(true)
     })
 

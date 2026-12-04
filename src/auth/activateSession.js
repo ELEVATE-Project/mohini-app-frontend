@@ -1,38 +1,41 @@
 import { LANGUAGE_ENUMS } from "../pages/ShikshalokamVoiceChat/enum"
 import { clearFromStorage } from "../services/storage_service"
 import { setLanguage } from "../i18n"
-import { useSiteDataSessionStore, useUserDataLocalStore, useChatDataLocalStore } from "../store"
+import { useSiteDataSessionStore, useUserDataSessionStore, useChatDataSessionStore } from "../store"
+import { decodeJwtPayload } from "./flowTokenStore"
 
-// Makes the verified Elevate login the one this tab uses.
-//
-// Language: wrapper preferred_language, else the language the user already selected, else English.
-// Profile: never taken from the wrapper profile. The Mitra profile id is set by
-// ChatContainer.initialSetup from /api/profile/. It is cleared here on a fresh login,
-// on a flow change, and when a different Elevate user logs in on this browser.
-// Session: not created here. ChatContainer creates it when profileId is missing.
+// Makes the verified Elevate login the one this tab uses for this flow.
+// A tab keeps its profile and conversation only for the same account on the same flow.
+// The token itself is already saved in localStorage by saveFlowToken, shared by all tabs.
 export function activateSession({ flow, token, profile, language, fresh = false }) {
-  // Read before clearFromStorage(), which resets the user store.
   const selectedLanguage = useSiteDataSessionStore.getState().chatLanguage
   const chatLanguage = language || selectedLanguage || LANGUAGE_ENUMS.ENGLISH
 
-  const previousElevateId = useUserDataLocalStore.getState().elevateUserId
-  const newElevateId = profile?.id ? String(profile.id) : null
-  const isDifferentUser = Boolean(previousElevateId && newElevateId && previousElevateId !== newElevateId)
+  // Read the previous identity before clearFromStorage() resets the stores.
+  const chatBefore = useChatDataSessionStore.getState()
+  const previousAccountId = useUserDataSessionStore.getState().elevateUserId || null
 
-  const chatBefore = useChatDataLocalStore.getState()
-  const needsNewSession = fresh || !chatBefore.sessionId || chatBefore.flow !== flow
+  // The account id comes from the token, the verified source. The profile response may not carry an id.
+  const tokenAccountId = decodeJwtPayload(token)?.data?.id
+  const accountId = tokenAccountId != null ? String(tokenAccountId) : null
+
+  const hasTabSession = Boolean(chatBefore.sessionId) && chatBefore.flow === flow
+  const accountChanged = previousAccountId !== accountId
+
+  // New session on fresh login, a different flow, no tab session, or a different account.
+  const needsNewSession = fresh || !hasTabSession || accountChanged
   if (needsNewSession) clearFromStorage()
 
-  const user = useUserDataLocalStore.getState()
+  const user = useUserDataSessionStore.getState()
   user.setAccessToken(token)
-  if (needsNewSession || isDifferentUser) user.setProfileId(null)
-  user.setElevateUserId(newElevateId)
+  if (needsNewSession) user.setProfileId(null)
+  user.setElevateUserId(accountId)
   user.setFirstName(profile?.name || "")
   user.setCompanyName(profile?.organizations?.[0]?.code || "")
   user.setState(profile?.state?.label || "")
   user.setAcceptedTnC(true)
 
-  const chat = useChatDataLocalStore.getState()
+  const chat = useChatDataSessionStore.getState()
   chat.setFlow(flow)
   chat.setIsNewChatOpen(true)
 

@@ -17,7 +17,7 @@ import { sessionFlowName } from "../../constants/session"
 import { setLanguage } from "../../i18n"
 import { showNotification } from "components/ToastMessage/TotastMessage"
 import { TbReload } from "react-icons/tb"
-import { useChatDataLocalStore, useSiteDataSessionStore, useChatDataSessionStore } from "store"
+import { useChatDataSessionStore, useSiteDataSessionStore, useChatDataSessionStore } from "store"
 import { useChatStorage, useUserStorage, useSiteStorage } from "hooks/useStorage"
 import { useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
@@ -81,7 +81,7 @@ const UnifiedVoiceBasedChat = ({ flowType }) => {
   let isMobile = useCustomMediaQuery("(max-width: 500px)")
   const { recordings, HiddenRecorder } = useVoiceRecord()
 
-  const accessToken = useChatDataLocalStore(state => state.accessToken)
+  const accessToken = useChatDataSessionStore(state => state.accessToken)
 
   const acceptedTnc = useUserStorage()(state => state.has_accepted_tnc)
   const storageFlow = useChatStorage()(state => state.flow)

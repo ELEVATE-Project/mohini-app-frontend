@@ -1,15 +1,16 @@
 // Per-flow Elevate token storage. Key: mitra_auth:<flow>
+// Tokens live in localStorage so all tabs in the browser share a login per flow.
+// Guest choices live in sessionStorage so they belong to one tab.
 // expiresAt comes from the JWT exp claim (seconds), stored in milliseconds.
 
-const TOKEN_PREFIX = "mitra_auth:"
-const GUEST_PREFIX = "mitra_guest:"
+import { TOKEN_STORAGE } from "../constants/auth"
+
+const { LOGIN_PREFIX, GUEST_CHOICE_PREFIX, TAB_FLOW_KEY } = TOKEN_STORAGE
 
 // Tab-local fallback for guest choices, used when sessionStorage is unavailable.
-// Lives in module memory, so it is per tab and is lost on reload, the same as
-// the tab-session storage it stands in for.
 const memoryGuestChoices = new Set()
 
-const tokenKey = flow => `${TOKEN_PREFIX}${flow}`
+export const tokenKey = flow => `${LOGIN_PREFIX}${flow}`
 
 export function decodeJwtPayload(token) {
   try {
@@ -51,36 +52,26 @@ export function getFlowToken(flow) {
   }
 }
 
+// True when a valid, unexpired login exists for this flow.
+export function hasFlowToken(flow) {
+  return Boolean(getFlowToken(flow))
+}
+
 export function clearFlowToken(flow) {
   if (flow) localStorage.removeItem(tokenKey(flow))
 }
 
-// For the sidebar logout button. Clears every flow token and guest choice.
-export function clearAllFlowTokens() {
-  try {
-    Object.keys(localStorage)
-      .filter(key => key.startsWith(TOKEN_PREFIX))
-      .forEach(key => localStorage.removeItem(key))
-  } catch {
-    // localStorage unavailable: nothing persisted to clear
-  }
-  try {
-    Object.keys(sessionStorage)
-      .filter(key => key.startsWith(GUEST_PREFIX))
-      .forEach(key => sessionStorage.removeItem(key))
-  } catch {
-    // sessionStorage unavailable: fall through to the memory fallback
-  }
-  memoryGuestChoices.clear()
+// Logout for one flow only. Other flows stay logged in.
+export function logoutFlow(flow) {
+  clearFlowToken(flow)
 }
 
 // Guest choice is remembered for the browser tab session only.
-// Never throws: falls back to the tab-local memory set if sessionStorage is blocked.
 export function markGuestChoice(flow) {
   if (!flow) return
   memoryGuestChoices.add(flow)
   try {
-    sessionStorage.setItem(`${GUEST_PREFIX}${flow}`, "1")
+    sessionStorage.setItem(`${GUEST_CHOICE_PREFIX}${flow}`, "1")
   } catch {
     // Storage blocked: the memory fallback above still records the choice for this tab
   }
@@ -91,8 +82,37 @@ export function hasGuestChoice(flow) {
   if (!flow) return false
   if (memoryGuestChoices.has(flow)) return true
   try {
-    return sessionStorage.getItem(`${GUEST_PREFIX}${flow}`) === "1"
+    return sessionStorage.getItem(`${GUEST_CHOICE_PREFIX}${flow}`) === "1"
   } catch {
     return false
+  }
+}
+
+// Clears this tab's guest choice for a flow. Used by New chat and by logout.
+export function clearGuestChoice(flow) {
+  if (!flow) return
+  memoryGuestChoices.delete(flow)
+  try {
+    sessionStorage.removeItem(`${GUEST_CHOICE_PREFIX}${flow}`)
+  } catch {
+    // sessionStorage unavailable: memory fallback already cleared
+  }
+}
+
+// Which URL flow this tab's session belongs to. Per tab (sessionStorage).
+export function getTabFlow() {
+  try {
+    return sessionStorage.getItem(TAB_FLOW_KEY)
+  } catch {
+    return null
+  }
+}
+
+export function setTabFlow(flow) {
+  try {
+    if (flow) sessionStorage.setItem(TAB_FLOW_KEY, flow)
+    else sessionStorage.removeItem(TAB_FLOW_KEY)
+  } catch {
+    // sessionStorage unavailable: the gate runs again on refresh
   }
 }

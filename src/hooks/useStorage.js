@@ -1,7 +1,14 @@
 import { useMemo } from "react"
 import { getStorageSlice } from "services/storage_service"
-import { useUserDataLocalStore } from "store"
 import { STORE_NAME_CONSTANTS } from "store/constants"
+
+// Identity and chat state are per tab (sessionStorage).
+// Site data (language, previous URL, SSO URL) stays shared (localStorage).
+const STORAGE_BY_SLICE = {
+  [STORE_NAME_CONSTANTS.USER_DATA]: "session",
+  [STORE_NAME_CONSTANTS.CHAT_DATA]: "session",
+  [STORE_NAME_CONSTANTS.SITE_DATA]: "localStorage",
+}
 
 /**
  * Custom hook to access a storage slice
@@ -9,12 +16,10 @@ import { STORE_NAME_CONSTANTS } from "store/constants"
  * @returns {Object} The storage slice object
  */
 export const useStorage = sliceName => {
-  const accessToken = useUserDataLocalStore(state => state.access_token)
-
   return useMemo(() => {
-    let slice = getStorageSlice(sliceName, null, accessToken)
+    let slice = getStorageSlice(sliceName, STORAGE_BY_SLICE[sliceName])
     return slice
-  }, [accessToken])
+  }, [sliceName])
 }
 
 export const useChatStorage = () => {

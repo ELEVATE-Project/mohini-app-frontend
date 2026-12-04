@@ -10,7 +10,7 @@ import { useSiteDataSessionStore } from "store"
 import ROUTES from "../url"
 import ShikshalokamVoiceBasedChat from "./ShikshalokamVoiceChat/voice-chat"
 import useSmartChatStorage from "hooks/useSmartChatStorage"
-import useUserDataLocalStore from "store/slices/userData/userDataLocal"
+import useUserDataSessionStore from "store/slices/userData/userDataSession"
 
 function ShikshalokamChat({ type, variant }) {
   const navigate = useNavigate()
@@ -42,7 +42,7 @@ function ShikshalokamChat({ type, variant }) {
 
   const [chatHistory, setChatHistory, removeChatHistory, getChatHistory] = useSmartChatStorage()
 
-  const accessToken = useUserDataLocalStore(state => state.access_token)
+  const accessToken = useUserDataSessionStore(state => state.access_token)
 
   useEffect(() => {
     const chat_history = getChatHistory()

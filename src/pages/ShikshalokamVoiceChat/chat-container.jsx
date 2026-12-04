@@ -13,7 +13,7 @@ import DynamicVoiceChat from "./dynamic-voice-chat"
 import ROUTES from "../../url"
 import useSmartChatStorage from "../../hooks/useSmartChatStorage"
 import useUrlFlow from "../../hooks/useUrlFlow"
-import useUserDataLocalStore from "../../store/slices/userData/userDataLocal"
+import useUserDataSessionStore from "../../store/slices/userData/userDataSession"
 import { getDeviceEmail, getDeviceId } from "../../utils/deviceId"
 
 const GUEST_PASSWORD = "grit@123"
@@ -50,7 +50,7 @@ function ChatContainer() {
 
   const [chatHistory, setChatHistory, removeChatHistory, getChatHistory] = useSmartChatStorage()
 
-  const accessToken = useUserDataLocalStore(state => state.access_token)
+  const accessToken = useUserDataSessionStore(state => state.access_token)
 
   const { data: flowInfo } = useQuery({
     queryKey: [API_ENDPOINTS.FLOW_CONNECTION_INFO, urlFlow],

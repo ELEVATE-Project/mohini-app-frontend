@@ -1,5 +1,5 @@
 import { sessionFlowName } from "../constants/session"
-import { useChatDataLocalStore } from "../store"
+import { useChatDataSessionStore } from "../store"
 import { useChatStorage, useSiteStorage } from "hooks/useStorage"
 import { useSearchParams } from "react-router-dom"
 import { useState } from "react"
@@ -31,7 +31,7 @@ export const useFlow = () => {
     }
 
     if (searchParams.get("flow")) {
-      useChatDataLocalStore.getState().setFlow(searchParams.get("flow"))
+      useChatDataSessionStore.getState().setFlow(searchParams.get("flow"))
     }
 
     const baseUrl = `${window.location.origin}${env.ROOT_PATH()}`

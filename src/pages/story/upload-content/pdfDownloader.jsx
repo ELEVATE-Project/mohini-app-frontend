@@ -9,7 +9,7 @@ import Cookies from "universal-cookie"
 import getConfiguration from "../../../configure"
 import jsPDF from "jspdf"
 import html2canvas from "html2canvas"
-import { useUserDataLocalStore } from "store"
+import { useUserDataSessionStore } from "store"
 
 const PdfDownloader = ({ storyData, isShikshalokam, downloadTriggered, handleDownloadStop, storyMediaArr, currentState, current_company }) => {
   const [isLoading, setIsLoading] = useState(false)
@@ -247,9 +247,7 @@ const PdfDownloader = ({ storyData, isShikshalokam, downloadTriggered, handleDow
 
   async function uploadFile(formData, fileData, fileName, mediaId, storyId) {
     const story_media = storyData?.story_media.filter(item => item?.media_type === "application/pdf")
-    const { getAccessToken } = useUserDataLocalStore.getState()
-    const access_token = getAccessToken()
-
+    const access_token = useUserDataSessionStore.getState().access_token
     if (story_media.length === 0) {
       setIsLoading(true)
       const story_media = await createStoryMediaApi({

@@ -6,32 +6,20 @@ import { URL_PARAMS } from "../../constants/urls"
 import { AUTH_EVENT_EXPIRED, GATE_STATUS, LOGIN_CONFIG } from "../../constants/auth"
 import ROUTES from "../../url"
 import { useChatDataSessionStore, useSiteDataSessionStore, useUserDataSessionStore } from "../../store"
-import { clearFlowToken, getFlowToken, hasGuestChoice, markGuestChoice, tokenKey } from "../../auth/flowTokenStore"
+import {
+  clearFlowToken,
+  decodeJwtPayload,
+  getFlowToken,
+  getTabFlow,
+  hasGuestChoice,
+  markGuestChoice,
+  setTabFlow,
+  tokenKey,
+} from "../../auth/flowTokenStore"
 import { verifyElevateToken } from "../../auth/verifyElevateToken"
 import { activateSession } from "../../auth/activateSession"
 import { buildWrapperLoginUrl } from "../../auth/wrapperUrl"
 import LoginGate from "./LoginGate"
-
-// Which URL flow this tab's session belongs to. Stored in sessionStorage, so it is per tab.
-// Needed because the chat store's flow can be a child flow instead of the URL flow.
-const TAB_FLOW_KEY = "mitra_tab_flow"
-
-function getTabFlow() {
-  try {
-    return sessionStorage.getItem(TAB_FLOW_KEY)
-  } catch {
-    return null
-  }
-}
-
-function setTabFlow(flow) {
-  try {
-    if (flow) sessionStorage.setItem(TAB_FLOW_KEY, flow)
-    else sessionStorage.removeItem(TAB_FLOW_KEY)
-  } catch {
-    // sessionStorage unavailable: the tab cannot be restored on refresh, and the gate runs again
-  }
-}
 
 // True when this tab already has a session for this flow. The gate then does nothing,
 // so a refresh restores the conversation with the identity it already had.
@@ -45,6 +33,17 @@ function resetTabSession(flow = null) {
   useChatDataSessionStore.setState(useChatDataSessionStore.getInitialState(), true)
   if (flow) useChatDataSessionStore.getState().setFlow(flow)
   setTabFlow(flow)
+}
+
+// Account id stored in a flow token, or null if the value is missing or malformed.
+function accountIdFromStoredValue(rawValue) {
+  try {
+    const token = JSON.parse(rawValue)?.token
+    const id = decodeJwtPayload(token)?.data?.id
+    return id != null ? String(id) : null
+  } catch {
+    return null
+  }
 }
 
 // Wraps COMMON_CHAT and decides, per flow and per tab, whether chat may render.
@@ -73,16 +72,30 @@ export default function AuthGate({ children }) {
     return () => window.removeEventListener(AUTH_EVENT_EXPIRED, onExpired)
   }, [flow])
 
-  // Logout in another tab removes this flow's token. A logged-in tab on this flow clears its
-  // identity and goes to the home page to log in again. Guest tabs are not affected.
+  // Changes to this flow's token made by another tab.
+  // - Logout (token removed): a logged-in tab clears its identity and goes to the home page.
+  // - Another account logged in to this flow: a logged-in tab on a different account resets
+  //   and re-runs the gate. Same-account replacements (token rotation) are ignored, so
+  //   refreshes and profile-page returns keep the session. Guest tabs are never affected.
   useEffect(() => {
     if (!flow) return
     const key = tokenKey(flow)
     const onStorage = event => {
-      if (event.key !== key || event.newValue !== null) return
-      if (!useUserDataSessionStore.getState().access_token) return
-      resetTabSession()
-      navigate(ROUTES.SHIKSHAGRAHA_REPOSITORY, { replace: true })
+      if (event.key !== key) return
+      const tab = useUserDataSessionStore.getState()
+      if (!tab.access_token) return
+
+      if (event.newValue === null) {
+        resetTabSession()
+        navigate(ROUTES.SHIKSHAGRAHA_REPOSITORY, { replace: true })
+        return
+      }
+
+      const newAccountId = accountIdFromStoredValue(event.newValue)
+      if (newAccountId !== String(tab.elevateUserId)) {
+        resetTabSession(flow)
+        setReloadKey(key => key + 1)
+      }
     }
     window.addEventListener("storage", onStorage)
     return () => window.removeEventListener("storage", onStorage)

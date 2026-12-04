@@ -1,9 +1,18 @@
 import { useUserDataSessionStore } from "../store"
-import { getFlowToken } from "./flowTokenStore"
+import { decodeJwtPayload, getFlowToken } from "./flowTokenStore"
 
-// The account token for a flow, but only for a tab that is logged in.
-// A guest tab never sends the shared login, even when another tab is logged in to the same flow.
+// The account token for a flow, only for a tab logged in as the same account that owns it.
+// Guest tabs return null. A tab whose account no longer matches the shared token also gets null,
+// so it never sends another account's token with its own profile and session.
 export function getTabAuthToken(flow) {
-  if (!useUserDataSessionStore.getState().access_token) return null
-  return getFlowToken(flow)
+  const tab = useUserDataSessionStore.getState()
+  if (!tab.access_token || !tab.elevateUserId) return null
+
+  const token = getFlowToken(flow)
+  if (!token) return null
+
+  const tokenAccountId = decodeJwtPayload(token)?.data?.id
+  if (String(tokenAccountId) !== String(tab.elevateUserId)) return null
+
+  return token
 }

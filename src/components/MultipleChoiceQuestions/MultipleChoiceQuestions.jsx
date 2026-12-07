@@ -167,11 +167,11 @@ const MultipleChoiceQuestions = ({
   return (
     <div className="mcq-container animate-fade-slide-up" role="region" aria-label="Multiple choice options">
       {/* Bot message / Question prompt */}
-      {questionText && (
+      {/* {questionText && (
         <div className="mcq-question-text">
           {questionText}
         </div>
-      )}
+      )} */}
 
       {/* Optional helper / rule indicator */}
       <div className="mcq-header">
@@ -179,9 +179,9 @@ const MultipleChoiceQuestions = ({
           {isSingleChoice
             ? t("chooseOneOption", { defaultValue: "Choose 1 option:" })
             : t("chooseUpToOptions", {
-                maxChoices,
-                defaultValue: `Choose up to ${maxChoices} options:`,
-              })}
+              maxChoices,
+              defaultValue: `Choose up to ${maxChoices} options:`,
+            })}
         </span>
         {selectedKeys.length > 0 && (
           <span className="mcq-count-badge">

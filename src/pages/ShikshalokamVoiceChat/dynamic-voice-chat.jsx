@@ -65,8 +65,10 @@ import LoggedInChatSidebar from "../../components/LoggedInChatSidebar"
 import { buildWrapperProfileUrl } from "../../auth/wrapperUrl"
 import MultipleChoiceQuestions from "../../components/MultipleChoiceQuestions/MultipleChoiceQuestions"
 import { isMCQEligible, extractMCQQuestionText } from "../../utils/mcqUtils"
-import { getDeviceEmail } from "../../utils/deviceId"
+import { getDeviceId} from "../../utils/deviceId"
 import { logoutFlow, clearGuestChoice, setTabFlow } from "../../auth/flowTokenStore"
+import { logoutApi } from "../../api/endpoints/auth"
+
 
 const cookies = new Cookies()
 
@@ -321,7 +323,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
     type: "authenticate",
     sessionid: sessionId,
     profileid: profileToUse,
-    device_id: getDeviceEmail(),
+    device_id: getDeviceId(),
     projectid: projectIdStore || searchParams.get("projectId") || "",
     taskid: searchParams.get("taskId") || taskId,
     access_token: accessToken,
@@ -773,7 +775,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
             projectid: projectIdStore || searchParams.get("projectId") || "",
             taskid: searchParams.get("taskId") || taskId,
             access_token: accessToken,
-            device_id: getDeviceEmail(),
+            device_id: getDeviceId(),
             route: chatLanguage,
             bot_route: activeFlowInfo.bot_route,
             flow_name: activeFlowRoute,
@@ -807,7 +809,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
         access_token: accessToken,
         route: chatLanguage,
         bot_route: activeFlowInfo.bot_route,
-        device_id: getDeviceEmail(),
+        device_id: getDeviceId(),
         flow_name: activeFlowRoute,
         address: {
           ipCity,
@@ -1059,7 +1061,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
             projectid: projectIdStore || searchParams.get("projectId") || "",
             taskid: searchParams.get("taskId") || taskId,
             access_token: accessToken,
-            device_id: getDeviceEmail(),
+            device_id: getDeviceId(),
             route: chatLanguage,
             bot_route: activeFlowInfo.bot_route,
             flow_name: activeFlowRoute,
@@ -2758,14 +2760,29 @@ const DynamicVoiceChat = ({ type = "" }) => {
     setShouldFetchIntro(true)
   }
 
-  const handleLoggedInLogout = () => {
+ 
+
+const handleLoggedInLogout = async () => {
+  try {
+    // End the Elevate session using the current tab's token.
+    await logoutApi()
+  } catch (error) {
+    console.error("Backend logout failed:", error)
+  } finally {
+    // Clear only the current flow's local authentication.
     logoutFlow(storageFlow)
     clearGuestChoice(storageFlow)
     setTabFlow(null)
     clearFromStorage()
-    navigate(ROUTES.SHIKSHAGRAHA_REPOSITORY, { replace: true })
+
+    navigate(ROUTES.SHIKSHAGRAHA_REPOSITORY, {
+      replace: true,
+    })
+
     window.location.reload()
   }
+}
+
 
   const handleLoggedInProfile = () => {
     window.location.href = buildWrapperProfileUrl({

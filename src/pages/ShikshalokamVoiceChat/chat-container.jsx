@@ -85,7 +85,7 @@ function ChatContainer() {
         company: "shikshalokamstaging",
         password: GUEST_PASSWORD,
         latest_flow: urlFlow,
-        device_id: customEmail,
+        device_id: deviceId,
         other_params: {
           device_id: deviceId,
           city: ipCity || "",

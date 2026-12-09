@@ -27,7 +27,6 @@ import "./pages/ShikshalokamVoiceChat/shikshaChatStyle.css"
 import "./storyPdf.css"
 import "react-pdf/dist/Page/AnnotationLayer.css"
 import "react-pdf/dist/Page/TextLayer.css"
-import App from "./App"
 import { BrowserRouter } from "react-router-dom"
 import env from "./utils/env"
 
@@ -81,16 +80,22 @@ if (pathname === "/mohini" || pathname.startsWith("/mohini/")) {
   const newPath = pathname.replace(/^\/mohini/, "") || "/"
   window.location.replace(newPath + window.location.search + window.location.hash)
 } else {
-  loadEnvConfig().then(() => {
-    const rootPath = env.ROOT_PATH() ? `/${env.ROOT_PATH().replace(/^\/|\/$/g, "")}` : ""
+  // App is imported only after env-config.js has run: modules in its graph
+  // read env at top level (axios baseURL, i18n loadPath, constants), so a
+  // static import would evaluate them before window._env_ exists and freeze
+  // the defaults.
+  loadEnvConfig()
+    .then(() => import("./App"))
+    .then(({ default: App }) => {
+      const rootPath = env.ROOT_PATH() ? `/${env.ROOT_PATH().replace(/^\/|\/$/g, "")}` : ""
 
-    const el = document.getElementById("root")
-    const root = ReactDOM.createRoot(el)
+      const el = document.getElementById("root")
+      const root = ReactDOM.createRoot(el)
 
-    root.render(
-      <BrowserRouter basename={rootPath}>
-        <App />
-      </BrowserRouter>
-    )
-  })
+      root.render(
+        <BrowserRouter basename={rootPath}>
+          <App />
+        </BrowserRouter>
+      )
+    })
 }

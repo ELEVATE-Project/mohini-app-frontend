@@ -1,6 +1,6 @@
 import { API_ENDPOINTS } from "../../constants/urls"
 import { apiClient as axiosInstance } from "../client/index"
-import { getDeviceEmail } from "../../utils/deviceId"
+import { getDeviceId } from "../../utils/deviceId"
 
 export async function getParaphraseText(user_input, language, paraphrase_text = false) {
   try {
@@ -133,7 +133,7 @@ export async function createChatSession(session, email, access_token) {
       {
         session,
         email,
-        device_id: getDeviceEmail(),
+        device_id: getDeviceId(),
       },
       { headers }
     )
@@ -250,7 +250,7 @@ export async function postNonLlmChat({ session, profile_id, message, language, f
       flow_name,
       company_bot,
       asr_audio,
-      device_id: getDeviceEmail(),
+      device_id: getDeviceId(),
     })
     return response?.data
   } catch (error) {

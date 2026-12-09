@@ -1883,7 +1883,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
       return
     }
 
-    const hasUserMessages = chatHistory.some(msg => msg?.source === "user")
+    const hasUserMessages = chatHistory.some(msg => msg?.source === CONVERSATION_USER_TYPES.USER)
     if (hasUserMessages || hasScrolledFirstMcqRef.current) return
     if (!shouldShowMCQ || isLoading || showFileInput || acceptedTnc === "ONGOING") return
     if (typeof window === "undefined") return

@@ -1,6 +1,6 @@
 import { clearFlowToken, getFlowToken } from "./flowTokenStore"
 import { getTabAuthToken } from "./tabAuth"
-import { getDeviceEmail } from "../utils/deviceId"
+import { getDeviceId } from "../utils/deviceId"
 import { TOKEN_CHECK_PATHS, NO_TOKEN_PATHS } from "../constants/auth"
 
 // Active flow is read from the URL, the same way the chat routes read it.
@@ -19,10 +19,10 @@ const isPlainJsonBody = data =>
 // Attach to every axios instance that calls the Mitra backend.
 export function attachAuthInterceptors(instance) {
   instance.interceptors.request.use(config => {
-    // 1. device_id in JSON bodies is the stored profile email, the value the backend matches on.
-    const deviceEmail = getDeviceEmail()
-    if (deviceEmail && isPlainJsonBody(config.data) && !("device_id" in config.data)) {
-      config.data = { ...config.data, device_id: deviceEmail }
+    // 1. device_id in JSON bodies is the raw browser id. The backend builds the profile email from it.
+    const deviceId = getDeviceId()
+    if (deviceId && isPlainJsonBody(config.data) && !("device_id" in config.data)) {
+      config.data = { ...config.data, device_id: deviceId }
     }
 
     // 2. Endpoints that never take an account token.

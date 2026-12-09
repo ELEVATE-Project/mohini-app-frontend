@@ -184,6 +184,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
   const endPageToScrollRef = useRef(null)
   const isIntroPlayed = useRef(false)
   const refusalMessageRef = useRef(null)
+  const hasScrolledFirstMcqRef = useRef(false)
   // ========== react query hooks ==========
   const endStoryMutation = useMutation({ mutationFn: data => endStoryV2Api(data) })
 
@@ -1870,6 +1871,33 @@ const DynamicVoiceChat = ({ type = "" }) => {
     lastBotMessageIndex.current = chatHistory?.length - 1
     if (!showFileInput) handleScrollToView()
   }, [chatHistory])
+
+  /**
+   * Scroll to the bottom when the first question is an MCQ
+   * so the question is not hidden behind the bottom MCQ options.
+   */
+  useEffect(() => {
+    const hasMessages = Array.isArray(chatHistory) && chatHistory.some(item => item && Object.keys(item).length > 0)
+    if (!hasMessages) {
+      hasScrolledFirstMcqRef.current = false
+      return
+    }
+
+    const hasUserMessages = chatHistory.some(msg => msg?.source === CONVERSATION_USER_TYPES.USER)
+    if (hasUserMessages || hasScrolledFirstMcqRef.current) return
+    if (!shouldShowMCQ || isLoading || showFileInput || acceptedTnc === "ONGOING") return
+    if (typeof window === "undefined") return
+
+    hasScrolledFirstMcqRef.current = true
+    const timer = setTimeout(() => {
+      window.scrollTo({
+        top: document.documentElement.scrollHeight,
+        behavior: "smooth",
+      })
+    }, 100)
+
+    return () => clearTimeout(timer)
+  }, [chatHistory, shouldShowMCQ, isLoading, showFileInput, acceptedTnc])
 
   /**
    * Scroll to end of page when file input section appears

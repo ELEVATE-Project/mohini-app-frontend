@@ -185,7 +185,10 @@ const MultipleChoiceQuestions = ({
         </span>
         {selectedKeys.length > 0 && (
           <span className="mcq-count-badge">
-            {selectedKeys.length} selected
+            {t("selectedCount", {
+              count: selectedKeys.length,
+              defaultValue: `${selectedKeys.length} selected`,
+            })}
           </span>
         )}
       </div>
@@ -249,7 +252,7 @@ const MultipleChoiceQuestions = ({
           className="mcq-submit-btn"
           onClick={handleSubmit}
         >
-          <span>Submit</span>
+          <span>{t("submit", { defaultValue: "Submit" })}</span>
           <IoSend className="mcq-submit-icon" />
         </button>
       </div>

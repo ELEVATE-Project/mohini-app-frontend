@@ -153,5 +153,7 @@
   "login": "ਲੌਗਇਨ",
   "continueAsGuest": "ਮਹਿਮਾਨ ਵਜੋਂ ਜਾਰੀ ਰੱਖੋ",
   "ssoLoginFailed": "ਲੌਗਇਨ ਅਸਫਲ ਰਿਹਾ",
-  "ssoRedirectingHome": "ਤੁਹਾਨੂੰ ਹੋਮ ਪੇਜ 'ਤੇ ਰੀਡਾਇਰੈਕਟ ਕੀਤਾ ਜਾ ਰਿਹਾ ਹੈ…"
+  "ssoRedirectingHome": "ਤੁਹਾਨੂੰ ਹੋਮ ਪੇਜ 'ਤੇ ਰੀਡਾਇਰੈਕਟ ਕੀਤਾ ਜਾ ਰਿਹਾ ਹੈ…",
+  "selectedCount": "{{count}} ਚੁਣੇ ਗਏ",
+  "submit": "ਸਬਮਿਟ ਕਰੋ"
 }

@@ -154,5 +154,7 @@
   "login": "लॉगिन",
   "continueAsGuest": "अतिथि के रूप में जारी रखें",
   "ssoLoginFailed": "लॉगिन विफल रहा",
-  "ssoRedirectingHome": "आपको होम पेज पर रीडायरेक्ट किया जा रहा है…"
+  "ssoRedirectingHome": "आपको होम पेज पर रीडायरेक्ट किया जा रहा है…",
+  "selectedCount": "{{count}} चयनित",
+  "submit": "सबमिट करें"
 }

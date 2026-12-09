@@ -175,5 +175,7 @@
     "ssoLoginFailed": "Login failed",
     "ssoRedirectingHome": "Redirecting you to the home page…",
     "chooseOneOption": "Choose 1 option:",
-    "chooseUpToOptions": "Choose up to {{maxChoices}} options:"
+    "chooseUpToOptions": "Choose up to {{maxChoices}} options:",
+    "selectedCount": "{{count}} selected",
+    "submit": "Submit"
     }

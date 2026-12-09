@@ -125,5 +125,7 @@
   "ssoLoginFailed": "ಲಾಗಿನ್ ವಿಫಲವಾಗಿದೆ",
   "ssoRedirectingHome": "ನಿಮ್ಮನ್ನು ಮುಖಪುಟಕ್ಕೆ ಮರುನಿರ್ದೇಶಿಸಲಾಗುತ್ತಿದೆ…",
   "chooseOneOption": "1 ಆಯ್ಕೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ:",
-  "chooseUpToOptions": "ಗರಿಷ್ಠ {{maxChoices}} ಆಯ್ಕೆಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ:"
+  "chooseUpToOptions": "ಗರಿಷ್ಠ {{maxChoices}} ಆಯ್ಕೆಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ:",
+  "selectedCount": "{{count}} ಆಯ್ಕೆಮಾಡಲಾಗಿದೆ",
+  "submit": "ಸಲ್ಲಿಸಿ"
 }

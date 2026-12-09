@@ -149,5 +149,7 @@
     "login": "ଲଗଇନ୍",
     "continueAsGuest": "ଅତିଥି ଭାବରେ ଜାରି ରଖନ୍ତୁ",
     "ssoLoginFailed": "ଲଗଇନ୍ ବିଫଳ ହୋଇଛି",
-    "ssoRedirectingHome": "ଆପଣଙ୍କୁ ହୋମ୍ ପେଜ୍‌କୁ ରିଡାଇରେକ୍ଟ କରାଯାଉଛି…"
+    "ssoRedirectingHome": "ଆପଣଙ୍କୁ ହୋମ୍ ପେଜ୍‌କୁ ରିଡାଇରେକ୍ଟ କରାଯାଉଛି…",
+    "selectedCount": "{{count}} ଚୟନିତ",
+    "submit": "ଦାଖଲ କରନ୍ତୁ"
 }

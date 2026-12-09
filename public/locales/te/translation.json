@@ -125,5 +125,7 @@
   "login": "లాగిన్",
   "continueAsGuest": "అతిథిగా కొనసాగండి",
   "ssoLoginFailed": "లాగిన్ విఫలమైంది",
-  "ssoRedirectingHome": "మిమ్మల్ని హోమ్ పేజీకి రీడైరెక్ట్ చేస్తోంది…"
+  "ssoRedirectingHome": "మిమ్మల్ని హోమ్ పేజీకి రీడైరెక్ట్ చేస్తోంది…",
+  "selectedCount": "{{count}} ఎంచుకోబడ్డాయి",
+  "submit": "సమర్పించండి"
 }

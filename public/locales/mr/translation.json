@@ -152,5 +152,7 @@
   "login":"लॉग इन करा",
   "continueAsGuest":"पाहुणे म्हणून सुरू ठेवा",
   "ssoLoginFailed": "लॉगिन अयशस्वी झाले",
-  "ssoRedirectingHome": "तुम्हाला मुख्यपृष्ठावर पुनर्निर्देशित करत आहे…"
+  "ssoRedirectingHome": "तुम्हाला मुख्यपृष्ठावर पुनर्निर्देशित करत आहे…",
+  "selectedCount": "{{count}} निवडले",
+  "submit": "सबमिट करा"
 }

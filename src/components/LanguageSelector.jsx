@@ -15,12 +15,16 @@ const LanguageSelector = ({
   fluid = false,
   // unique id per instance, so two selectors on one page don't share an id
   id = "languageSelector",
+  // disabled: locks the selector once the conversation has started (native disabled, so keyboard and pointer are blocked)
+  disabled = false,
 }) => {
   const { t } = useTranslation()
   const chatLanguage = useSiteDataSessionStore(state => state.chatLanguage)
   const setChatLanguage = useSiteDataSessionStore(state => state.setChatLanguage)
 
   function handleChangeLanguage(lang) {
+    // Second guard: ignore changes if the select was disabled
+    if (disabled) return
     console.log("[language] changed to", lang)
     setChatLanguage(lang)
     setLanguage(lang)
@@ -37,8 +41,9 @@ const LanguageSelector = ({
           name="language"
           aria-label={t("languageQuestion")}
           value={chatLanguage}
+          disabled={disabled}
           onChange={e => handleChangeLanguage(e.target.value)}
-          className="block w-full min-w-0 max-w-full truncate rounded-3xl border border-slate-300 bg-white px-3 py-3 text-slate-600 outline-none"
+          className={`block w-full min-w-0 max-w-full truncate rounded-3xl border border-slate-300 bg-white px-3 py-3 text-slate-600 outline-none ${disabled ? "opacity-50 cursor-not-allowed" : ""}`}
         >
           {languageList.map(lang => (
             <option key={lang.value} value={lang.value}>
@@ -52,7 +57,7 @@ const LanguageSelector = ({
 
   return (
     <div className={`relative z-10 min-w-[100px] max-w-[100px] ${className}`}>
-      <FormData layOut={2} labelName="" id={`${id}ID`} selectID={`${id}ID`} selectName="language" selectOptions={languageList} labelDivClass="text-left text-slate-700" selectValue={chatLanguage} selectClassName={DEFAULT_SELECT_CLASS} selectOnChange={e => handleChangeLanguage(e.target.value)} />
+      <FormData layOut={2} labelName="" id={`${id}ID`} selectID={`${id}ID`} selectName="language" selectOptions={languageList} labelDivClass="text-left text-slate-700" selectValue={chatLanguage} selectClassName={`${DEFAULT_SELECT_CLASS} ${disabled ? "opacity-50 cursor-not-allowed" : ""}`} selectOnChange={e => handleChangeLanguage(e.target.value)} selectDisabled={disabled} />
     </div>
   )
 }

@@ -12,12 +12,7 @@ export default function LoggedInChatSidebar({ userName, onNewChat, onProfile, on
 
   // Locked after the first reply in a chat. Unlocks when New chat starts a fresh session.
   const languageSelector = (
-    <div
-      className={languageLocked ? "pointer-events-none opacity-50" : ""}
-      aria-disabled={languageLocked}
-    >
-      <LanguageSelector fluid className="w-full" />
-    </div>
+    <LanguageSelector fluid disabled={languageLocked} className="w-full" />
   )
 
   const content = (

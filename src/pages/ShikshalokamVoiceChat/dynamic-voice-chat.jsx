@@ -137,7 +137,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
   // ========== useSelector Hooks ==========
   const [chatHistory, setChatHistory, removeChatHistory, getChatHistory] = useSmartChatStorage()
   // The language is fixed once the user has replied in this chat. New chat clears the history and unlocks it.
-  const hasUserReplied = Array.isArray(chatHistory) && chatHistory.some(msg => msg?.source === "user")
+  const hasUserReplied = Array.isArray(chatHistory) && chatHistory.some(msg => msg?.source === CONVERSATION_USER_TYPES.USER)
   const accessToken = useUserDataSessionStore(state => state.access_token)
   const acceptedTnc = useUserStorage()(state => state.has_accepted_tnc)
   const botName = useChatStorage()(state => state.botName)

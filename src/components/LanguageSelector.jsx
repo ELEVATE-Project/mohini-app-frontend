@@ -43,14 +43,26 @@ const LanguageSelector = ({
           value={chatLanguage}
           disabled={disabled}
           onChange={e => handleChangeLanguage(e.target.value)}
-          className={`block w-full min-w-0 max-w-full truncate rounded-3xl border border-slate-300 bg-white px-3 py-3 text-slate-600 outline-none ${disabled ? "opacity-50 cursor-not-allowed" : ""}`}
-        >
-          {languageList.map(lang => (
+          // appearance-none hides the native arrow so the larger chevron below is the only arrow shown
+         className={`block w-full min-w-0 max-w-full appearance-none truncate rounded-3xl border border-slate-300 bg-white py-3 pl-4 pr-12 text-base text-slate-800 outline-none focus:ring-2 focus:ring-[#transparent] md:rounded-2xl md:border-0 md:bg-[#F0F0F0] ${disabled ? "!bg-gray-200 !text-gray-500 !border-gray-300 cursor-not-allowed opacity-100" : "cursor-pointer"}`}>
+            {languageList.map(lang => (
             <option key={lang.value} value={lang.value}>
               {lang.label}
             </option>
           ))}
         </select>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="pointer-events-none absolute right-4 top-1/2 h-6 w-6 -translate-y-1/2 text-slate-700"
+        >
+          <path d="M6 9l6 6 6-6" />
+        </svg>
       </div>
     )
   }

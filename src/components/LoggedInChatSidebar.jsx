@@ -4,11 +4,16 @@ import { FaPlus } from "react-icons/fa"
 import { FiLogOut, FiMenu, FiUser, FiX } from "react-icons/fi"
 import LanguageSelector from "./LanguageSelector"
 
-export default function LoggedInChatSidebar({ userName, onNewChat, onProfile, onLogout }) {
+export default function LoggedInChatSidebar({ userName, onNewChat, onProfile, onLogout, languageLocked = false }) {
   const { t } = useTranslation()
   const [isOpen, setIsOpen] = useState(false)
 
   const close = () => setIsOpen(false)
+
+  // Locked after the first reply in a chat. Unlocks when New chat starts a fresh session.
+  const languageSelector = (
+    <LanguageSelector fluid disabled={languageLocked} className="w-full" />
+  )
 
   const content = (
     <div className="flex flex-1 min-h-0 flex-col justify-between p-4">
@@ -28,8 +33,9 @@ export default function LoggedInChatSidebar({ userName, onNewChat, onProfile, on
       </div>
 
       <div className="flex flex-col gap-3 w-full min-w-0">
-        <div className="sidebar-lang-wrapper w-full min-w-0">
-          <LanguageSelector fluid className="w-full" />
+        {/* Desktop only. On mobile the selector lives in the top bar. */}
+        <div className="hidden md:block sidebar-lang-wrapper w-full min-w-0">
+          {languageSelector}
         </div>
         <div className="flex items-center justify-between gap-2 min-w-0">
           <button type="button" onClick={onProfile} className="flex items-center gap-2 min-w-0">
@@ -56,15 +62,20 @@ export default function LoggedInChatSidebar({ userName, onNewChat, onProfile, on
         {content}
       </aside>
 
-      {/* Mobile: menu button and overlay */}
-      <button
-        type="button"
-        onClick={() => setIsOpen(true)}
-        className="md:hidden fixed top-4 left-4 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-md border border-gray-100"
-        aria-label="Open menu"
-      >
-        <FiMenu className="text-xl" />
-      </button>
+      {/* Mobile: white top bar with the menu button (left) and language selector (right) */}
+      <header className="md:hidden fixed top-0 inset-x-0 z-30 h-16 flex items-center justify-between px-4 bg-white border-b border-slate-200 shadow-sm">
+        <button
+          type="button"
+          onClick={() => setIsOpen(true)}
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-md border border-gray-100"
+          aria-label="Open menu"
+        >
+          <FiMenu className="text-xl" />
+        </button>
+        <div className="w-[150px]">
+          {languageSelector}
+        </div>
+      </header>
 
       {isOpen && (
         // z-[60]: above the docked chat input (z-index 50) so the drawer's bottom buttons stay visible

@@ -136,6 +136,8 @@ const DynamicVoiceChat = ({ type = "" }) => {
 
   // ========== useSelector Hooks ==========
   const [chatHistory, setChatHistory, removeChatHistory, getChatHistory] = useSmartChatStorage()
+  // The language is fixed once the user has replied in this chat. New chat clears the history and unlocks it.
+  const hasUserReplied = Array.isArray(chatHistory) && chatHistory.some(msg => msg?.source === "user")
   const accessToken = useUserDataSessionStore(state => state.access_token)
   const acceptedTnc = useUserStorage()(state => state.has_accepted_tnc)
   const botName = useChatStorage()(state => state.botName)
@@ -1171,12 +1173,14 @@ const DynamicVoiceChat = ({ type = "" }) => {
   useEffect(() => {
     if (!introMessageData) return
 
-    let message = introMessageData?.introductory_message
-    if (profileToUse && firstName && firstName !== "null" && firstName !== "") {
-      message = introMessageData?.introductory_message
-    } else {
-      message = introMessageData?.alt_introductory_message
-    }
+    // let message = introMessageData?.introductory_message
+    // if (profileToUse && firstName && firstName !== "null" && firstName !== "") {
+    //   message = introMessageData?.introductory_message
+    // } else {
+    //   message = introMessageData?.alt_introductory_message
+    // }
+    let message = introMessageData?.alt_introductory_message
+
     const botName = introMessageData?.name || "Bot"
 
     setBotName(botName)
@@ -1193,11 +1197,11 @@ const DynamicVoiceChat = ({ type = "" }) => {
         }
       })
     }
-    if (message && firstName) {
-      const words = message.split(" ")
-      words.splice(1, 0, firstName)
-      message = words.join(" ")
-    }
+    // if (message && firstName) {
+    //   const words = message.split(" ")
+    //   words.splice(1, 0, firstName)
+    //   message = words.join(" ")
+    // }
     const introAlreadyInHistory = chatHistory.some(msg => msg.updated_at === "intro_msg_id" || msg.msg === message)
     if (message && !!message?.trim() && !introAlreadyInHistory && !sentences.some(msg => msg.message === message)) {
       setIntroMessage(message)
@@ -3359,8 +3363,9 @@ const handleLoggedInLogout = async () => {
         onNewChat={() => resetChat()}
         onProfile={handleLoggedInProfile}
         onLogout={handleLoggedInLogout}
+        languageLocked={hasUserReplied}
       />
-      <div className="flex-1 min-w-0 flex flex-col min-h-screen">{mainContent}</div>
+      <div className="flex-1 min-w-0 flex flex-col min-h-screen pt-16 md:pt-0">{mainContent}</div>
     </div>
   )
 }

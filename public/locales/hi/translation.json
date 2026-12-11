@@ -156,5 +156,6 @@
   "ssoLoginFailed": "लॉगिन विफल रहा",
   "ssoRedirectingHome": "आपको होम पेज पर रीडायरेक्ट किया जा रहा है…",
   "selectedCount": "{{count}} चयनित",
-  "submit": "सबमिट करें"
+  "submit": "सबमिट करें",
+  "logoutConfirmMessage":"क्या आप वाकई लॉग आउट करना चाहते हैं?"
 }

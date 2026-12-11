@@ -177,5 +177,6 @@
     "chooseOneOption": "Choose 1 option:",
     "chooseUpToOptions": "Choose up to {{maxChoices}} options:",
     "selectedCount": "{{count}} selected",
-    "submit": "Submit"
+    "submit": "Submit",
+    "logoutConfirmMessage": "Are you sure you want to logout?"
     }

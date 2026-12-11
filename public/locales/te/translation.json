@@ -127,5 +127,6 @@
   "ssoLoginFailed": "లాగిన్ విఫలమైంది",
   "ssoRedirectingHome": "మిమ్మల్ని హోమ్ పేజీకి రీడైరెక్ట్ చేస్తోంది…",
   "selectedCount": "{{count}} ఎంచుకోబడ్డాయి",
-  "submit": "సమర్పించండి"
+  "submit": "సమర్పించండి",
+  "logoutConfirmMessage": "మీరు ఖచ్చితంగా లాగ్ అవుట్ చేయాలనుకుంటున్నారా?"
 }

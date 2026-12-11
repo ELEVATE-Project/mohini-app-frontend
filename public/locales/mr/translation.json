@@ -154,5 +154,6 @@
   "ssoLoginFailed": "लॉगिन अयशस्वी झाले",
   "ssoRedirectingHome": "तुम्हाला मुख्यपृष्ठावर पुनर्निर्देशित करत आहे…",
   "selectedCount": "{{count}} निवडले",
-  "submit": "सबमिट करा"
+  "submit": "सबमिट करा",
+  "logoutConfirmMessage":"तुम्हाला नक्की लॉग आउट करायचे आहे का?"
 }

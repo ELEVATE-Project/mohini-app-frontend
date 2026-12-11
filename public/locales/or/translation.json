@@ -151,5 +151,6 @@
     "ssoLoginFailed": "ଲଗଇନ୍ ବିଫଳ ହୋଇଛି",
     "ssoRedirectingHome": "ଆପଣଙ୍କୁ ହୋମ୍ ପେଜ୍‌କୁ ରିଡାଇରେକ୍ଟ କରାଯାଉଛି…",
     "selectedCount": "{{count}} ଚୟନିତ",
-    "submit": "ଦାଖଲ କରନ୍ତୁ"
+    "submit": "ଦାଖଲ କରନ୍ତୁ",
+    "logoutConfirmMessage":"ଆପଣ ନିଶ୍ଚିତ ଭାବେ ଲଗ୍ ଆଉଟ୍ କରିବାକୁ ଚାହୁଁଛନ୍ତି କି?"
 }

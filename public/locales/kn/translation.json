@@ -127,5 +127,9 @@
   "chooseOneOption": "1 ಆಯ್ಕೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ:",
   "chooseUpToOptions": "ಗರಿಷ್ಠ {{maxChoices}} ಆಯ್ಕೆಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ:",
   "selectedCount": "{{count}} ಆಯ್ಕೆಮಾಡಲಾಗಿದೆ",
-  "submit": "ಸಲ್ಲಿಸಿ"
+  "submit": "ಸಲ್ಲಿಸಿ",
+  "logoutConfirmMessage": "ನೀವು ಖಚಿತವಾಗಿ ಲಾಗ್ ಆಟ್ ಮಾಡಲು ಬಯಸುವಿರಾ?",
+  "openMenu": "ಮೆನು ತೆರೆಯಿರಿ",
+  "closeMenu": "ಮೆನು ಮುಚ್ಚಿ",
+  "closeDialog": "ಮುಚ್ಚಿ"
 }

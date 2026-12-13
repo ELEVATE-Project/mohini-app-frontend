@@ -26,21 +26,21 @@ const Header = ({
       <>
         {/* Fixed-width box so the fluid selector cannot run off the right edge */}
         {showLanguage && (
-          <div className="absolute top-6 right-6 hidden w-[120px] sm:block">
-            <LanguageSelector fluid />
+          <div className="absolute top-6 right-6 hidden w-[12%] sm:block">
+            <LanguageSelector  />
           </div>
         )}
 
         {/* Left panel: logo at the top, title and illustration centred in the remaining space */}
-        <div className="hidden sm:flex flex-col min-h-screen px-10 py-6 min-w-0">
+        <div className="px-5 hidden sm:block">
           <div className="flex">
             <img src={t("pageLogo")} className="h-[100px] w-[200px] object-contain aspect-auto align-top object-[center_center] relative ml-0" alt="shikshalokam_logo" />
           </div>
-          <div className="flex flex-1 flex-col items-center justify-center gap-6">
-            <div className="text-center text-xl font-semibold text-slate-800">
+          <div className="mt-[40px]">
+            <div className="text-center sm:text-md text-xl mb-2 text-slate-700">
               <b>{heading}</b>
             </div>
-            <img src={imageSrc} alt="" className="w-[420px] max-w-full h-auto object-contain" />
+            <img src={imageSrc} alt="" width="300" height="300" className="center-img custom-login-image" />
           </div>
         </div>
       </>
@@ -53,7 +53,7 @@ const Header = ({
     <>
       <div className="justify-center w-full flex sm:hidden">
         <div className="w-full">
-          <div className={`${isSpread ? "justify-between" : "justify-center"} w-full flex sm:hidden items-center gap-2 px-4 py-3`}>
+          <div className={`${isSpread ? "justify-between" : "justify-center"} w-full flex sm:hidden items-center p-2`}>
             {onBack && (
               <button type="button" onClick={onBack} aria-label="Back" className="p-2 shrink-0">
                 <FaArrowLeftLong />
@@ -61,22 +61,23 @@ const Header = ({
             )}
             <img src={t("pageLogo")} className={`h-[50px] object-contain ${chatLanguage === "en" ? "w-[140px]" : "w-[100px]"}`} alt="shikshalokam_logo" />
             {showLanguage && (
-              <div className="w-[120px] shrink-0">
-                <LanguageSelector fluid />
+              <div className="w-[50%] flex justify-end p-2">
+                <LanguageSelector fluid/>
               </div>
             )}
           </div>
         </div>
       </div>
 
-      <div className="sm:hidden px-6 pt-2 text-center text-lg font-semibold text-slate-800">
+      <div className="sm:hidden text-center sm:text-sm mb-1 text-md text-slate-700">
         <b>{heading}</b>
       </div>
 
       <img
         src={imageSrc}
         alt=""
-        className={mobileImageClassName || "block mx-auto my-4 w-[60%] max-w-[260px] h-auto object-contain sm:hidden"}
+        // className={mobileImageClassName || "block mx-auto my-4 w-[40%] max-w-[260px] h-auto object-contain sm:hidden"}
+         width="170" height="100" className="center-img custom-login-image sm:hidden"
       />
     </>
   )

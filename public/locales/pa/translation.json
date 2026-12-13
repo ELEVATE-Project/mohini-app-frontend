@@ -155,5 +155,9 @@
   "ssoLoginFailed": "ਲੌਗਇਨ ਅਸਫਲ ਰਿਹਾ",
   "ssoRedirectingHome": "ਤੁਹਾਨੂੰ ਹੋਮ ਪੇਜ 'ਤੇ ਰੀਡਾਇਰੈਕਟ ਕੀਤਾ ਜਾ ਰਿਹਾ ਹੈ…",
   "selectedCount": "{{count}} ਚੁਣੇ ਗਏ",
-  "submit": "ਸਬਮਿਟ ਕਰੋ"
+  "submit": "ਸਬਮਿਟ ਕਰੋ",
+  "logoutConfirmMessage": "ਕੀ ਤੁਸੀਂ ਯਕੀਨੀ ਤੌਰ 'ਤੇ ਲੌਗ ਆਊਟ ਕਰਨਾ ਚਾਹੁੰਦੇ ਹੋ?",
+  "openMenu": "ਮੀਨੂ ਖੋਲ੍ਹੋ",
+  "closeMenu": "ਮੀਨੂ ਬੰਦ ਕਰੋ",
+  "closeDialog": "ਬੰਦ ਕਰੋ"
 }

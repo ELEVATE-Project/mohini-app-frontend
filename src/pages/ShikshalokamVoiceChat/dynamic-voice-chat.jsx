@@ -65,7 +65,7 @@ import LoggedInChatSidebar from "../../components/LoggedInChatSidebar"
 import { buildWrapperProfileUrl } from "../../auth/wrapperUrl"
 import MultipleChoiceQuestions from "../../components/MultipleChoiceQuestions/MultipleChoiceQuestions"
 import { isMCQEligible, extractMCQQuestionText } from "../../utils/mcqUtils"
-import { getDeviceId} from "../../utils/deviceId"
+import { getDeviceId } from "../../utils/deviceId"
 import { logoutFlow, clearGuestChoice, setTabFlow } from "../../auth/flowTokenStore"
 import { logoutApi } from "../../api/endpoints/auth"
 
@@ -260,6 +260,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
 
   const { showGuestPopup, showConfirmationPopup } = useConfirmationPopup()
   const { stopAllAudio, audioRef } = useAudio()
+  const ttsRequestTokenRef = useRef(0)
 
   const onFinalReconnectAttempt = useCallback(() => {
     function onYesButtonClick() {
@@ -321,30 +322,30 @@ const DynamicVoiceChat = ({ type = "" }) => {
     if (chat_history.filter(chat => chat.source === "user").length < 1) return
     if (!activeFlowInfo) return
 
-  // One place for the authenticate payload. device_id goes in the body, as the backend reads it.
-  const buildAuthPayload = () => ({
-    type: "authenticate",
-    sessionid: sessionId,
-    profileid: profileToUse,
-    device_id: getDeviceId(),
-    projectid: projectIdStore || searchParams.get("projectId") || "",
-    taskid: searchParams.get("taskId") || taskId,
-    access_token: accessToken,
-    route: chatLanguage,
-    bot_route: activeFlowInfo?.bot_route,
-    flow_name: activeFlowRoute,
-    address: { ipCity, ipState, ipZipCode },
-  })
+    // One place for the authenticate payload. device_id goes in the body, as the backend reads it.
+    const buildAuthPayload = () => ({
+      type: "authenticate",
+      sessionid: sessionId,
+      profileid: profileToUse,
+      device_id: getDeviceId(),
+      projectid: projectIdStore || searchParams.get("projectId") || "",
+      taskid: searchParams.get("taskId") || taskId,
+      access_token: accessToken,
+      route: chatLanguage,
+      bot_route: activeFlowInfo?.bot_route,
+      flow_name: activeFlowRoute,
+      address: { ipCity, ipState, ipZipCode },
+    })
 
     sendSocketMessage(buildAuthPayload())
   }, [sessionId, profileToUse, projectIdStore, searchParams, taskId, accessToken, chatLanguage, activeFlowRoute, ipFetched, activeFlowInfo])
 
   const onWebSocketMessage = useCallback(event => {
 
-     const data = JSON.parse(event.data)
-     const message = data["text"]
+    const data = JSON.parse(event.data)
+    const message = data["text"]
 
-     // Server refusal: keep the text for onWebSocketClose and stop processing this message.
+    // Server refusal: keep the text for onWebSocketClose and stop processing this message.
     if (message?.error) {
       refusalMessageRef.current = message.msg || null
       setIsStreamingComplete(true)
@@ -357,7 +358,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
       setActiveBotMessage("")
     }
 
-   
+
     if (message.source === "bot") {
       setIsStreamingComplete(false)
       setSentences(prevSentences => {
@@ -438,10 +439,10 @@ const DynamicVoiceChat = ({ type = "" }) => {
     if ([sessionFlowName.GuestDiscussion, sessionFlowName.ListeningActivity, sessionFlowName.LoginDiscussion, sessionFlowName.SanjhiSikhiyaDiscussionBot].includes(activeFlowRoute)) {
       return "reportLoader"
     }
-    else if([sessionFlowName.Youth_21_25, sessionFlowName.Youth_12_20].includes(activeFlowRoute)) {
+    else if ([sessionFlowName.Youth_21_25, sessionFlowName.Youth_12_20].includes(activeFlowRoute)) {
       return "youth_storyLoader"
     }
-    else if([sessionFlowName.Education_House_Conversation].includes(activeFlowRoute)) {
+    else if ([sessionFlowName.Education_House_Conversation].includes(activeFlowRoute)) {
       return "education_house_conversation_storyLoader"
     }
     return "storyLoader"
@@ -608,8 +609,13 @@ const DynamicVoiceChat = ({ type = "" }) => {
    */
   const handleOnStopSpeaking = async () => {
     try {
+      ttsRequestTokenRef.current += 1
       try {
-        if (audioRef.current) await audioRef.current.pause()
+        if (audioRef.current) {
+          await audioRef.current.pause()
+          audioRef.current.currentTime = 0
+          audioRef.current = null
+        }
       } catch (error) {
         console.error({ error })
       }
@@ -1774,9 +1780,9 @@ const DynamicVoiceChat = ({ type = "" }) => {
 
     // Fallback: existing popup, unchanged
     Swal.fire({
-      title:t([`config.${activeFlowRoute}.${survey_title}`, `config.default.${survey_title}`, dynamic_survey_title]),
+      title: t([`config.${activeFlowRoute}.${survey_title}`, `config.default.${survey_title}`, dynamic_survey_title]),
       showCancelButton: false,
-      confirmButtonText: t([`config.${activeFlowRoute}.PPsCompletionCTA`, `config.default.PPsCompletionCTA`,"PPsCompletionCTA"]),
+      confirmButtonText: t([`config.${activeFlowRoute}.PPsCompletionCTA`, `config.default.PPsCompletionCTA`, "PPsCompletionCTA"]),
       showConfirmButton: ![sessionFlowName.DelhiShikshaSamvad, sessionFlowName.OdishaYouth, sessionFlowName.OdishaYouthAI, sessionFlowName.TelanganaPTMPilot, sessionFlowName.Bihar_PTM].includes(activeFlowRoute),
       showCloseButton: false,
       allowEscapeKey: false,
@@ -2552,21 +2558,26 @@ const DynamicVoiceChat = ({ type = "" }) => {
         return
       }
 
+      const requestToken = ++ttsRequestTokenRef.current
+
       if (!cachedAudioUrl && audio_s3_url) {
         try {
           const audio_result = await fetchAudioUrlAsBase64(audio_s3_url)
+          if (requestToken !== ttsRequestTokenRef.current) return
           cachedAudioUrl = `data:audio/wav;base64,${audio_result}`
           setAudioCache(prevCache => ({
             ...prevCache,
             [id]: cachedAudioUrl,
           }))
         } catch (error) {
+          if (requestToken !== ttsRequestTokenRef.current) return
           console.error("Error fetching audio_s3_url, falling back to TTS:", error)
         }
       }
 
       if (!cachedAudioUrl) {
         audio_result = await getAI4BharatAudioApi(text, sourceLanguage, storedRoute)
+        if (requestToken !== ttsRequestTokenRef.current) return
         if (!audio_result?.length) {
           setSentences(prev => prev.map(x => ({ ...x, isNarrated: true })))
           setIsNextAllowed(true)
@@ -2583,6 +2594,8 @@ const DynamicVoiceChat = ({ type = "" }) => {
       }
 
       if (cachedAudioUrl) {
+        if (requestToken !== ttsRequestTokenRef.current) return
+        window.dispatchEvent(new Event("mcq-audio-stop"))
         if (audioRef.current) {
           audioRef.current.pause()
           audioRef.current.currentTime = 0
@@ -2792,28 +2805,28 @@ const DynamicVoiceChat = ({ type = "" }) => {
     setShouldFetchIntro(true)
   }
 
- 
 
-const handleLoggedInLogout = async () => {
-  try {
-    // End the Elevate session using the current tab's token.
-    await logoutApi()
-  } catch (error) {
-    console.error("Backend logout failed:", error)
-  } finally {
-    // Clear only the current flow's local authentication.
-    logoutFlow(storageFlow)
-    clearGuestChoice(storageFlow)
-    setTabFlow(null)
-    clearFromStorage()
 
-    navigate(ROUTES.SHIKSHAGRAHA_REPOSITORY, {
-      replace: true,
-    })
+  const handleLoggedInLogout = async () => {
+    try {
+      // End the Elevate session using the current tab's token.
+      await logoutApi()
+    } catch (error) {
+      console.error("Backend logout failed:", error)
+    } finally {
+      // Clear only the current flow's local authentication.
+      logoutFlow(storageFlow)
+      clearGuestChoice(storageFlow)
+      setTabFlow(null)
+      clearFromStorage()
 
-    window.location.reload()
+      navigate(ROUTES.SHIKSHAGRAHA_REPOSITORY, {
+        replace: true,
+      })
+
+      window.location.reload()
+    }
   }
-}
 
 
   const handleLoggedInProfile = () => {
@@ -2831,40 +2844,40 @@ const handleLoggedInLogout = async () => {
 
       {!accessToken && chatLanguage && acceptedTnc === "ONGOING" && !isLoading && activeFlowRoute && !shouldFetchChatSession && <PrivacyPolicyPopup tncText={t([`config.${activeFlowRoute}.tncText`, `config.default.tncText`, tncText])} onAccept={handleAcceptTnC} useStaticText={false} />}
       {(!accessToken || flowInfo?.isParentFlow) && (
-      <div className={`div27`}>
-        <div className={isMobile ? "div30_a" : "div30"}>
-          <MainHeader
-            isMobileFirst={isMobile}
-            showTheDots={false}
-            displayNewSessionButton={![sessionFlowName.ShikshaSamvad, sessionFlowName.DelhiShikshaSamvad, sessionFlowName.OdishaYouth, sessionFlowName.OdishaYouthAI, sessionFlowName.TelanganaPTMPilot, sessionFlowName.Bihar_PTM].includes(activeFlowRoute)}
-            content={
-              <>
-                {flowInfo?.isParentFlow && <CustomFormData layOut={2} selectID="selectedTypeID" selectName="selectedType" selectOptions={(flowInfo.children_flows || []).filter(f => f.active).map(f => ({ label: f.flow_name, value: f.flow_route }))} selectValue={selectedChildFlowRoute} selectClassName="div31" selectOnChange={handleChildFlowChange} showDefaultDropdownText={false} />}
+        <div className={`div27`}>
+          <div className={isMobile ? "div30_a" : "div30"}>
+            <MainHeader
+              isMobileFirst={isMobile}
+              showTheDots={false}
+              displayNewSessionButton={![sessionFlowName.ShikshaSamvad, sessionFlowName.DelhiShikshaSamvad, sessionFlowName.OdishaYouth, sessionFlowName.OdishaYouthAI, sessionFlowName.TelanganaPTMPilot, sessionFlowName.Bihar_PTM].includes(activeFlowRoute)}
+              content={
+                <>
+                  {flowInfo?.isParentFlow && <CustomFormData layOut={2} selectID="selectedTypeID" selectName="selectedType" selectOptions={(flowInfo.children_flows || []).filter(f => f.active).map(f => ({ label: f.flow_name, value: f.flow_route }))} selectValue={selectedChildFlowRoute} selectClassName="div31" selectOnChange={handleChildFlowChange} showDefaultDropdownText={false} />}
 
 
 
-                {!accessToken && (
-                <button
-                  onClick={async e => {
-                    if (accessToken) {
-                      await resetChat(e)
-                    } else {
-                      showGuestPopup(() => {
-                        setBotName(null)
-                        resetChat()
-                      }, stayOnPage)
-                    }
-                  }}
-                  className="div32"
-                >
-                  <div className="div8">+</div>
-                </button>
-                )}
-              </>
-            }
-          />
+                  {!accessToken && (
+                    <button
+                      onClick={async e => {
+                        if (accessToken) {
+                          await resetChat(e)
+                        } else {
+                          showGuestPopup(() => {
+                            setBotName(null)
+                            resetChat()
+                          }, stayOnPage)
+                        }
+                      }}
+                      className="div32"
+                    >
+                      <div className="div8">+</div>
+                    </button>
+                  )}
+                </>
+              }
+            />
+          </div>
         </div>
-      </div>
       )}
       {(isInitialising || isLoading || (!introMessageData && !introMessage) || endStoryMutation.isPending) && (
         <div className="loader-load-spinner">
@@ -2894,12 +2907,12 @@ const handleLoggedInLogout = async () => {
           <ReportEditor onClose={closeModal} onSave={onEditorSave} disabled={isLoading || isSaving} />
         ))} */}
 
-       {storyData &&
+      {storyData &&
         isModalOpen &&
-       (
+        (
           <ReportEditor onClose={closeModal} onSave={onEditorSave} disabled={isLoading || isSaving} />
         )}
-        
+
       <div className={`${accessToken ? "div72" : ""} flex-1 flex flex-col`}>
         {shouldFetchChatSession && (
           <button
@@ -2991,7 +3004,7 @@ const handleLoggedInLogout = async () => {
                     <>
                       <div className="div10">
                         <h3 className="h3-1">
-                          {t([`config.${activeFlowRoute}.${homePageHeading}` ,`config.default.${homePageHeading}`, `${prefix}${homePageHeading}`])}
+                          {t([`config.${activeFlowRoute}.${homePageHeading}`, `config.default.${homePageHeading}`, `${prefix}${homePageHeading}`])}
                           <br />
                           {t([`config.${activeFlowRoute}.homepageHeading1`, `config.default.homepageHeading1`, `${prefix}homepageHeading1`])}
                         </h3>
@@ -3254,6 +3267,7 @@ const handleLoggedInLogout = async () => {
                 disabled={isFetchingData || isSubmittingMcqRef.current}
                 language={chatLanguage}
                 submissionError={mcqSubmissionError}
+                onAudioPlay={handleOnStopSpeaking}
               />
             )}
             <form
@@ -3288,10 +3302,10 @@ const handleLoggedInLogout = async () => {
                     shouldShowMCQ
                       ? "Please choose an option above"
                       : hasStartedRecording
-                      ? t("placeholder1")
-                      : isFetchingData
-                      ? t("placeholder2")
-                      : t("placeholder3")
+                        ? t("placeholder1")
+                        : isFetchingData
+                          ? t("placeholder2")
+                          : t("placeholder3")
                   }
                   name="message-box"
                   value={textMessage}

@@ -3,7 +3,28 @@ import PropTypes from "prop-types"
 import { useTranslation } from "react-i18next"
 import { FaCheck, FaVolumeUp } from "react-icons/fa"
 import { IoSend } from "react-icons/io5"
+import { stopCurrentAudio } from "../../services/audio_service"
 import "./MultipleChoiceQuestions.css"
+
+const cleanupAudioInstance = (audio, detachListeners) => {
+  if (typeof detachListeners === "function") {
+    try {
+      detachListeners()
+    } catch (e) {}
+  }
+  if (!audio) return
+  try {
+    audio.pause()
+  } catch (e) {}
+  try {
+    audio.currentTime = 0
+  } catch (e) {}
+  try {
+    audio.removeAttribute("src")
+    audio.src = ""
+    audio.load()
+  } catch (e) {}
+}
 
 /**
  * MultipleChoiceQuestions component
@@ -16,12 +37,15 @@ const MultipleChoiceQuestions = ({
   disabled = false,
   language = "en",
   submissionError = "",
+  onAudioPlay,
 }) => {
   const { t } = useTranslation()
   const [selectedKeys, setSelectedKeys] = useState([])
   const [errorMessage, setErrorMessage] = useState("")
-  const [playingAudioUrl, setPlayingAudioUrl] = useState(null)
+  const [playingChoiceKey, setPlayingChoiceKey] = useState(null)
   const audioRef = useRef(null)
+  const detachListenersRef = useRef(null)
+  const playbackTokenRef = useRef(0)
 
   const config = validations?.config || {}
   const choices = config.choices || []
@@ -30,11 +54,63 @@ const MultipleChoiceQuestions = ({
   const isSingleChoice = maxChoices === 1
   const questionText = question || validations?.bot_message || ""
 
+  const stopMcqAudio = () => {
+    playbackTokenRef.current += 1
+    const prevAudio = audioRef.current
+    const prevDetach = detachListenersRef.current
+    audioRef.current = null
+    detachListenersRef.current = null
+    cleanupAudioInstance(prevAudio, prevDetach)
+    setPlayingChoiceKey(null)
+  }
+
+  const stopOtherPlayingVoices = () => {
+    if (typeof onAudioPlay === "function") {
+      try {
+        onAudioPlay()
+      } catch (err) {
+        console.warn("Could not stop question audio:", err)
+      }
+    }
+
+    try {
+      stopCurrentAudio()
+    } catch (e) {}
+
+    if (typeof window !== "undefined" && window.speechSynthesis) {
+      try {
+        window.speechSynthesis.cancel()
+      } catch (e) {}
+    }
+
+    if (typeof document !== "undefined") {
+      document.querySelectorAll("audio").forEach(el => {
+        if (el !== audioRef.current) {
+          try {
+            el.pause()
+            el.currentTime = 0
+          } catch (e) {}
+        }
+      })
+    }
+  }
+
   // Clear selections if validations change
   useEffect(() => {
     setSelectedKeys([])
     setErrorMessage("")
+    stopMcqAudio()
   }, [validations])
+
+  // Stop MCQ audio when parent narration starts or on unmount
+  useEffect(() => {
+    const handleExternalStop = () => stopMcqAudio()
+    window.addEventListener("mcq-audio-stop", handleExternalStop)
+    return () => {
+      window.removeEventListener("mcq-audio-stop", handleExternalStop)
+      stopMcqAudio()
+    }
+  }, [])
 
   useEffect(() => {
     if (submissionError) {
@@ -106,28 +182,61 @@ const MultipleChoiceQuestions = ({
     }
   }
 
-  const handleAudioPlay = (e, audioUrl) => {
+  const handleAudioPlay = (e, audioUrl, choiceKey) => {
     e.stopPropagation()
+    if (e.type === "keydown" && e.key === " ") {
+      e.preventDefault()
+    }
     if (!audioUrl) return
 
-    if (playingAudioUrl === audioUrl && audioRef.current && !audioRef.current.paused) {
-      audioRef.current.pause()
-      setPlayingAudioUrl(null)
-      return
-    }
+    // Stop current MCQ playback, question reading, and any other active voices
+    stopMcqAudio()
+    stopOtherPlayingVoices()
 
-    if (audioRef.current) {
-      audioRef.current.pause()
-    }
+    const token = ++playbackTokenRef.current
+    const targetKey = choiceKey ?? audioUrl
 
-    const audio = new Audio(audioUrl)
-    audioRef.current = audio
-    setPlayingAudioUrl(audioUrl)
-    audio.play().catch(err => {
-      console.warn("Could not play audio:", err)
-      setPlayingAudioUrl(null)
-    })
-    audio.onended = () => setPlayingAudioUrl(null)
+    try {
+      const audio = new Audio(audioUrl)
+      audio.currentTime = 0
+
+      const handleEnded = () => {
+        if (token !== playbackTokenRef.current) return
+        stopMcqAudio()
+      }
+
+      const handleError = () => {
+        if (token !== playbackTokenRef.current) return
+        console.warn("Could not play audio:", audio.error)
+        stopMcqAudio()
+      }
+
+      const detach = () => {
+        audio.removeEventListener("ended", handleEnded)
+        audio.removeEventListener("error", handleError)
+      }
+
+      audio.addEventListener("ended", handleEnded)
+      audio.addEventListener("error", handleError)
+
+      audioRef.current = audio
+      detachListenersRef.current = detach
+      setPlayingChoiceKey(targetKey)
+
+      const playPromise = audio.play()
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch(err => {
+          if (token !== playbackTokenRef.current) return
+          console.warn("Could not play audio:", err)
+          stopMcqAudio()
+        })
+      }
+    } catch (err) {
+      if (token === playbackTokenRef.current) {
+        console.warn("Could not play audio:", err)
+        stopMcqAudio()
+      }
+    }
   }
 
   const handleSubmit = (e) => {
@@ -226,11 +335,11 @@ const MultipleChoiceQuestions = ({
                 <span
                   role="button"
                   tabIndex={0}
-                  className={`mcq-audio-btn ${playingAudioUrl === audioUrl ? "playing" : ""}`}
-                  onClick={e => handleAudioPlay(e, audioUrl)}
+                  className={`mcq-audio-btn ${playingChoiceKey === (choice.key ?? audioUrl) ? "playing" : ""}`}
+                  onClick={e => handleAudioPlay(e, audioUrl, choice.key)}
                   onKeyDown={e => {
                     if (e.key === "Enter" || e.key === " ") {
-                      handleAudioPlay(e, audioUrl)
+                      handleAudioPlay(e, audioUrl, choice.key)
                     }
                   }}
                   aria-label={`Play pronunciation for ${label}`}
@@ -287,6 +396,7 @@ MultipleChoiceQuestions.propTypes = {
   disabled: PropTypes.bool,
   language: PropTypes.string,
   submissionError: PropTypes.string,
+  onAudioPlay: PropTypes.func,
 }
 
 export default MultipleChoiceQuestions

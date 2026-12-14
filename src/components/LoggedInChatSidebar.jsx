@@ -59,7 +59,7 @@ export default function LoggedInChatSidebar({ userName, onNewChat, onProfile, on
 
       <div className="flex flex-col w-full min-w-0 bg-white">
         {/* Desktop only. On mobile the selector lives in the top bar. */}
-        <div className="hidden md:flex sidebar-lang-wrapper w-full min-w-0 items-center justify-between px-4 pt-5 pb-3" style={{ height: "94px" }}>
+        <div className="hidden md:flex sidebar-lang-wrapper w-full min-w-0 items-center justify-between px-2 pt-5 pb-3 my-2" style={{ height: "94px" }}>
           {languageSelector}
         </div>
         <div className="flex h-[68px] md:h-[88px] w-full min-w-0 items-center justify-between gap-2 border-t border-slate-200 px-4 py-2.5 md:py-5">

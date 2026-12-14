@@ -189,12 +189,19 @@ const MultipleChoiceQuestions = ({
     }
     if (!audioUrl) return
 
+    const targetKey = choiceKey ?? audioUrl
+    const isSameChoicePlaying =
+      playingChoiceKey === targetKey && audioRef.current && !audioRef.current.paused
+
     // Stop current MCQ playback, question reading, and any other active voices
     stopMcqAudio()
     stopOtherPlayingVoices()
 
+    if (isSameChoicePlaying) {
+      return
+    }
+
     const token = ++playbackTokenRef.current
-    const targetKey = choiceKey ?? audioUrl
 
     try {
       const audio = new Audio(audioUrl)

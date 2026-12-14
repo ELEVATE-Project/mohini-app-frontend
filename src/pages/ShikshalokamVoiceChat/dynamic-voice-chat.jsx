@@ -2511,6 +2511,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
   }
 
   const handleAI4BharatTTSRequest = async (text, id, sourceLanguage, audio_s3_url) => {
+    let requestToken = null
     try {
       if (!activeFlowInfo?.bot_route) return
 
@@ -2558,7 +2559,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
         return
       }
 
-      const requestToken = ++ttsRequestTokenRef.current
+      requestToken = ++ttsRequestTokenRef.current
 
       if (!cachedAudioUrl && audio_s3_url) {
         try {
@@ -2604,10 +2605,12 @@ const DynamicVoiceChat = ({ type = "" }) => {
         audio = audioRef.current
 
         audio.onplay = () => {
+          if (requestToken !== ttsRequestTokenRef.current) return
           setIsNextAllowed(false)
         }
 
         audio.onended = () => {
+          if (requestToken !== ttsRequestTokenRef.current) return
           setSentences(prev => {
             let all_sentences = JSON.parse(JSON.stringify([...prev]))
             let index = prev.findIndex(x => x.id === id)
@@ -2621,6 +2624,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
         try {
           await audio.play()
         } catch (error) {
+          if (requestToken !== ttsRequestTokenRef.current) return
           console.error("Error playing audio:", error)
           setSentences(prev => {
             let all_sentences = JSON.parse(JSON.stringify([...prev]))
@@ -2634,7 +2638,9 @@ const DynamicVoiceChat = ({ type = "" }) => {
       }
     } catch (error) {
       console.error("Error in handleAI4BharatTTSRequest:", error)
-      handleOnStopSpeaking()
+      if (requestToken === null || requestToken === ttsRequestTokenRef.current) {
+        handleOnStopSpeaking()
+      }
     }
   }
 

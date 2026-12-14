@@ -128,5 +128,8 @@
   "ssoRedirectingHome": "మిమ్మల్ని హోమ్ పేజీకి రీడైరెక్ట్ చేస్తోంది…",
   "selectedCount": "{{count}} ఎంచుకోబడ్డాయి",
   "submit": "సమర్పించండి",
-  "logoutConfirmMessage": "మీరు ఖచ్చితంగా లాగ్ అవుట్ చేయాలనుకుంటున్నారా?"
+  "logoutConfirmMessage": "మీరు ఖచ్చితంగా లాగ్ అవుట్ చేయాలనుకుంటున్నారా?",
+"openMenu": "మెనూ తెరవండి",
+"closeMenu": "మెనూ మూసివేయండి",
+"closeDialog": "మూసివేయండి"
 }

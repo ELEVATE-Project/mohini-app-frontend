@@ -149,7 +149,7 @@
   "thankYouLoaderMessage":"ਇਨ੍ਹਾਂ ਸਵਾਲਾਂ ਦਾ ਜਵਾਬ ਦੇਣ ਲਈ ਸਮਾਂ ਕੱਢਣ ਲਈ ਤੁਹਾਡਾ ਧੰਨਵਾਦ। ਕਿਰਪਾ ਕਰਕੇ ਉਡੀਕ ਕਰੋ...",
   "SuccessfullySubmittedMessage":"ਇਨ੍ਹਾਂ ਸਵਾਲਾਂ ਦਾ ਜਵਾਬ ਦੇਣ ਲਈ ਸਮਾਂ ਕੱਢਣ ਲਈ ਤੁਹਾਡਾ ਧੰਨਵਾਦ। ਤੁਹਾਡੇ ਜਵਾਬ ਸਫਲਤਾਪੂਰਵਕ ਦਰਜ ਕਰ ਦਿੱਤੇ ਗਏ ਹਨ।",
   "chooseOneOption": "1 ਵਿਕਲਪ ਚੁਣੋ:",
-  "chooseUpToOptions": "ਵੱਧ ਤੋਂ ਵੱਧ {{maxChoices}} ਵਿਕਲਪ ਚੁਣੋ:",
+  "chooseUpToOptions": "ਲਾਗੂ ਹੋਣ ਵਾਲੇ ਸਾਰੇ ਵਿਕਲਪ ਚੁਣੋ। ਤੁਸੀਂ ਵੱਧ ਤੋਂ ਵੱਧ {{maxChoices}} ਵਿਕਲਪ ਚੁਣ ਸਕਦੇ ਹੋ:",
   "login": "ਲੌਗਇਨ",
   "continueAsGuest": "ਮਹਿਮਾਨ ਵਜੋਂ ਜਾਰੀ ਰੱਖੋ",
   "ssoLoginFailed": "ਲੌਗਇਨ ਅਸਫਲ ਰਿਹਾ",

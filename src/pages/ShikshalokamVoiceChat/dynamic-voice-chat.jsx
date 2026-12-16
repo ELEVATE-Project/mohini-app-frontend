@@ -225,7 +225,8 @@ const DynamicVoiceChat = ({ type = "" }) => {
     data: companyBotData,
     isError: isCompanyBotError,
   } = useQuery({
-    queryKey: [API_ENDPOINTS.GET_COMPANY_BOT, companySlug, activeFlowInfo?.bot_route, languageToUse, accessToken],
+    // Keyed on login state, not the token itself: a token renewal must not refetch, because the effect on companyBotData rebuilds the chat history.
+    queryKey: [API_ENDPOINTS.GET_COMPANY_BOT, companySlug, activeFlowInfo?.bot_route, languageToUse, Boolean(accessToken)],
     queryFn: () => getCompanyBotApi({ company_slug: companySlug, route: activeFlowInfo.bot_route, target_language: languageToUse }),
     enabled: !!(languageToUse && profileToUse && activeFlowInfo?.bot_route),
     refetchOnWindowFocus: false,

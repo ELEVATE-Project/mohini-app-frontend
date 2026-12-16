@@ -42,8 +42,13 @@ function SsoHandoff() {
       // Use the token from the URL if present, otherwise the one already stored for this flow
       const activeToken = token || getFlowToken(flow)
       if (!activeToken) throw new Error("No token in URL or storage")
-      if (token) saveFlowToken(flow, token)
-      if (refreshToken) saveRefreshToken(flow, refreshToken)
+      if (token) {
+        saveFlowToken(flow, token)
+        // The access token and refresh token are replaced together. A token-only handoff
+        // must not keep a refresh token from an earlier login, because it may belong to another account.
+        if (refreshToken) saveRefreshToken(flow, refreshToken)
+        else clearRefreshToken(flow)
+      }
       console.log("[sso] token saved", { fromUrl: !!token })
 
       const profile = await verifyElevateToken(activeToken)

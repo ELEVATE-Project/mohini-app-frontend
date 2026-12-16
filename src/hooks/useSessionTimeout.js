@@ -91,7 +91,7 @@ export default function useSessionTimeout({ enabled, onContinue, onEnd }) {
           onContinueRef.current()
         }),
         settle(() => onEndRef.current()),
-        { html }
+        { html, onOtherDismiss: settle(() => {}) }
       )
     }
 
@@ -100,6 +100,13 @@ export default function useSessionTimeout({ enabled, onContinue, onEnd }) {
       const token = useUserDataSessionStore.getState().access_token
       if (!token) return
       if (isTokenExpired(token)) return open("expired")
+      // The token is valid again, renewed here or in another tab. Close the expired popup and
+      // run the continuation, which flushes a held send and does nothing else for a valid token.
+      if (activeKindRef.current === "expired") {
+        closeActive()
+        onContinueRef.current()
+        return
+      }
       if (isIdle()) return open("idle")
       // Activity in another tab made this tab active again, so the idle popup is no longer needed.
       if (activeKindRef.current === "idle") closeActive()

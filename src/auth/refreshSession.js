@@ -1,13 +1,6 @@
 import { apiClient } from "../api/client"
 import { useUserDataSessionStore } from "../store"
-import {
-  clearFlowToken,
-  clearRefreshToken,
-  currentLogoutGeneration,
-  decodeJwtPayload,
-  getRefreshToken,
-  saveFlowToken,
-} from "./flowTokenStore"
+import { clearFlowToken, clearRefreshToken, currentLogoutGeneration, decodeJwtPayload, getRefreshToken, saveFlowToken } from "./flowTokenStore"
 
 import { API_ENDPOINTS } from "../constants/urls"
 
@@ -36,12 +29,16 @@ export function refreshAccessToken(flow) {
 
     const generation = currentLogoutGeneration()
     try {
-       const response = await apiClient.post(API_ENDPOINTS.GENERATE_ACCESS_TOKEN_PATH, {
-       refresh_token: refreshToken,
-       })
+      const response = await apiClient.post(API_ENDPOINTS.GENERATE_ACCESS_TOKEN_PATH, {
+        refresh_token: refreshToken,
+      })
       const newToken = response?.data?.result?.access_token
       if (!newToken || !accountIdOf(newToken)) return { ok: false, reason: "invalid" }
-      if (generation !== currentLogoutGeneration()) return { ok: false, reason: "stale" }
+      // Stale if this tab logged out, or if any tab logged out or replaced the refresh token while the request ran.
+      // The shared refresh token is the source of truth, so this also covers logout in another tab.
+      if (generation !== currentLogoutGeneration() || getRefreshToken(flow) !== refreshToken) {
+        return { ok: false, reason: "stale" }
+      }
 
       const tab = useUserDataSessionStore.getState()
       // Checked before anything is written. A tab that already belongs to an account keeps it.
@@ -55,6 +52,10 @@ export function refreshAccessToken(flow) {
     } catch (error) {
       const status = error?.response?.status
       if (status === 401 || status === 403) {
+        // Clear only credentials this request used. A login or logout in another tab may have changed them while the request was pending.
+        if (getRefreshToken(flow) !== refreshToken || generation !== currentLogoutGeneration()) {
+          return { ok: false, reason: "stale" }
+        }
         clearRefreshToken(flow)
         clearFlowToken(flow)
         return { ok: false, reason: "rejected" }

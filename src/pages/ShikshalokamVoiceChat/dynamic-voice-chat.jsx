@@ -767,6 +767,8 @@ const DynamicVoiceChat = ({ type = "" }) => {
       openSessionPopup("expired")
       return
     }
+
+    pendingSendRef.current = false
     const chat_history = handleMessagesForUser(textMessage)
 
     // NON_LLM HTTP path: skip WebSocket for data-collection steps
@@ -1444,6 +1446,8 @@ const DynamicVoiceChat = ({ type = "" }) => {
       console.log("History length:", window.history.length)
       console.log("Can go back 1?", window.history.length > 1)
       console.log("Can go back 3?", window.history.length > 3)
+      // A session popup is open: it owns the back button until Yes or No answers it.
+      if (Swal.isVisible()) return
       if ((acceptedTnc || acceptedTnc === "ONGOING") && currentFlow) {
         if (ssoNavigationTriggered && accessToken) {
           console.log("isnide navigate happens")

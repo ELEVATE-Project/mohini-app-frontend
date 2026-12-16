@@ -56,7 +56,7 @@ export const useConfirmationPopup = () => {
 
   // Session popup in the approved design. Not dismissible: only Yes or No answers it.
   // Pass html (sanitised) for the body text.
-  const showSessionPopup = async (yesButtonAction, noButtonAction, { html } = {}) => {
+  const showSessionPopup = async (yesButtonAction, noButtonAction, { html, onOtherDismiss } = {}) => {
     const result = await Swal.fire({
       ...SESSION_POPUP,
       html,
@@ -69,8 +69,11 @@ export const useConfirmationPopup = () => {
 
     if (result.isConfirmed) {
       yesButtonAction?.()
-    } else {
+    } else if (result.dismiss === Swal.DismissReason.cancel) {
       noButtonAction?.()
+    } else {
+      // Replaced by another popup, or closed some other way: release the hook's state only.
+      onOtherDismiss?.()
     }
   }
 

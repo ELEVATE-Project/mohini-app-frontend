@@ -84,12 +84,20 @@ export default function AuthGate({ children }) {
 
   // 401 on a request that carried this tab's login. Renew the access token with the refresh token.
   // Only a rejected or missing refresh token ends the session. A network failure keeps it.
+  // A renewal that finishes after this tab switched accounts is ignored: the storage handler already owns the tab.
   useEffect(() => {
     const onExpired = async event => {
       if (event.detail?.flow !== flow) return
-      if (!useUserDataSessionStore.getState().access_token) return
+      const tab = useUserDataSessionStore.getState()
+      if (!tab.access_token) return
+      const accountAtStart = String(tab.elevateUserId)
+
       const refreshed = await refreshAccessToken(flow)
-      if (refreshed.ok || refreshed.reason === "network" || refreshed.reason === "stale") return
+      if (refreshed.ok || ["network", "stale", "account_changed"].includes(refreshed.reason)) return
+
+      // Another tab may have switched this tab to a different account while the renewal was pending.
+      if (String(useUserDataSessionStore.getState().elevateUserId) !== accountAtStart) return
+
       resetTabSession(flow)
       setReloadKey(key => key + 1)
     }

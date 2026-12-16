@@ -131,5 +131,6 @@
   "logoutConfirmMessage": "ನೀವು ಖಚಿತವಾಗಿ ಲಾಗ್ ಆಟ್ ಮಾಡಲು ಬಯಸುವಿರಾ?",
   "openMenu": "ಮೆನು ತೆರೆಯಿರಿ",
   "closeMenu": "ಮೆನು ಮುಚ್ಚಿ",
-  "closeDialog": "ಮುಚ್ಚಿ"
+  "closeDialog": "ಮುಚ್ಚಿ",
+  "sessionTimeoutTitle": "ನಿಮ್ಮ ಸೆಷನ್ ಅವಧಿ ಮುಗಿದಿದೆ.\nನೀವು ಮುಂದುವರಿಸಲು ಬಯಸುವಿರಾ?"
 }

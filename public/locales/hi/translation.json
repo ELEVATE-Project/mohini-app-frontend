@@ -160,5 +160,6 @@
   "logoutConfirmMessage":"क्या आप वाकई लॉग आउट करना चाहते हैं?",
   "openMenu": "मेनू खोलें",
   "closeMenu": "मेनू बंद करें",
-  "closeDialog": "बंद करें"
+  "closeDialog": "बंद करें",
+  "sessionTimeoutTitle": "आपका सेशन समाप्त हो गया है।\nक्या आप जारी रखना चाहते हैं?"
 }

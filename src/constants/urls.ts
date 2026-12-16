@@ -43,6 +43,7 @@ export const API_ENDPOINTS = {
   PARAPHRASE: "api/shikshalokam/paraphrase/",
   NON_LLM_CHAT: "api/non-llm-chat/",
   GET_PROFILE_DETAILS_V2: "/api/get-profile-details/",
+  GENERATE_ACCESS_TOKEN_PATH: "/api/generate-access-token/",
 }
 
 export const URL_PARAMS = {

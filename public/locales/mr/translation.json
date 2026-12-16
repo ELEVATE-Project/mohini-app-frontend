@@ -158,5 +158,6 @@
   "logoutConfirmMessage":"तुम्हाला नक्की लॉग आउट करायचे आहे का?",
   "openMenu": "मेनू उघडा",
   "closeMenu": "मेनू बंद करा",
-  "closeDialog": "बंद करा"
+  "closeDialog": "बंद करा",
+  "sessionTimeoutTitle": "तुमचे सत्र संपले आहे.\nतुम्हाला पुढे सुरू ठेवायचे आहे का?"
 }

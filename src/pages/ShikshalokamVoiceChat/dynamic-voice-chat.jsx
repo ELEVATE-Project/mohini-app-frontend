@@ -68,8 +68,11 @@ import { isMCQEligible, extractMCQQuestionText } from "../../utils/mcqUtils"
 import { getDeviceId } from "../../utils/deviceId"
 import { logoutFlow, clearGuestChoice, setTabFlow } from "../../auth/flowTokenStore"
 import { logoutApi } from "../../api/endpoints/auth"
-
-
+import { isTokenExpired } from "../../auth/tokenExpiry"
+import { buildWrapperLoginUrl } from "../../auth/wrapperUrl"
+import useSessionTimeout from "../../hooks/useSessionTimeout"
+import { clearActivity } from "../../auth/sessionActivity"
+import { refreshAccessToken } from "../../auth/refreshSession"
 const cookies = new Cookies()
 
 async function fetchAudioUrlAsBase64(url) {
@@ -259,6 +262,42 @@ const DynamicVoiceChat = ({ type = "" }) => {
   const navigate = useNavigate()
 
   const { showGuestPopup, showConfirmationPopup } = useConfirmationPopup()
+  // Holds a send that was blocked by an expired session. It is sent once the session is renewed.
+  const pendingSendRef = useRef(false)
+  // Always points to the latest handleSendMessage, so a deferred send uses the current draft.
+  const handleSendRef = useRef(null)
+
+  // Continues after the idle or expiry popup, or after a blocked send.
+  // Renews the access token when it has expired, then sends the held draft.
+  const continueSession = async () => {
+    const current = useUserDataSessionStore.getState().access_token
+    const flushPendingSend = () => {
+      if (!pendingSendRef.current) return
+      pendingSendRef.current = false
+      handleSendRef.current?.()
+    }
+
+    if (current && !isTokenExpired(current)) return flushPendingSend()
+
+    const result = await refreshAccessToken(storageFlow)
+    if (result.ok) return flushPendingSend()
+    // A logout started while refreshing: nothing more to do.
+    if (result.reason === "stale") return
+    // Network problem: the session is kept. The draft stays, and the next send asks again.
+    if (result.reason === "network") {
+      toast.error(t("networkWarning"))
+      return
+    }
+    // No refresh token, rejected, or another account: the user logs in again.
+    pendingSendRef.current = false
+    window.location.href = buildWrapperLoginUrl({ flow: storageFlow, preferredLanguage: chatLanguage })
+  }
+
+  const { openSessionPopup } = useSessionTimeout({
+    enabled: Boolean(accessToken),
+    onContinue: continueSession,
+    onEnd: () => endLoggedInSession(),
+  })
   const { stopAllAudio, audioRef } = useAudio()
   const ttsRequestTokenRef = useRef(0)
 
@@ -721,7 +760,13 @@ const DynamicVoiceChat = ({ type = "" }) => {
     }
 
     if (!textMessage.trim()) return
-
+    //check session is valid or not, if not then return and show error message
+    // if (!(await ensureSessionValid())) return
+    if (isSessionExpired()) {
+      pendingSendRef.current = true
+      openSessionPopup("expired")
+      return
+    }
     const chat_history = handleMessagesForUser(textMessage)
 
     // NON_LLM HTTP path: skip WebSocket for data-collection steps
@@ -837,6 +882,10 @@ const DynamicVoiceChat = ({ type = "" }) => {
     handleScrollToView()
     setTextMessage("")
   }
+
+    useEffect(() => {
+    handleSendRef.current = handleSendMessage
+  })
 
   // ========================================================================
   // SECTION: Message & Chat Handling Callbacks
@@ -988,6 +1037,11 @@ const DynamicVoiceChat = ({ type = "" }) => {
       const maxChoices = activeValidations?.config?.max_choices ?? 1
       const count = Array.isArray(selectedChoices) ? selectedChoices.length : 1
       if (count < minChoices || count > maxChoices) {
+        return
+      }
+
+      if (isSessionExpired()) {
+        openSessionPopup("expired")
         return
       }
 
@@ -2813,25 +2867,52 @@ const DynamicVoiceChat = ({ type = "" }) => {
 
 
 
-  const handleLoggedInLogout = async () => {
+  // const handleLoggedInLogout = async () => {
+  //   try {
+  //     // End the Elevate session using the current tab's token.
+  //     await logoutApi()
+  //   } catch (error) {
+  //     console.error("Backend logout failed:", error)
+  //   } finally {
+  //     // Clear only the current flow's local authentication.
+  //     logoutFlow(storageFlow)
+  //     clearGuestChoice(storageFlow)
+  //     setTabFlow(null)
+  //     clearFromStorage()
+
+  //     navigate(ROUTES.SHIKSHAGRAHA_REPOSITORY, {
+  //       replace: true,
+  //     })
+
+  //     window.location.reload()
+  //   }
+  // }
+
+    // Ends this flow's login: revokes it on the server, clears this flow's tokens and tab session, and goes home.
+  // The server call runs before the token is removed. If the token has already expired, the call fails
+  // and the local session is still cleared.
+  const endLoggedInSession = async () => {
     try {
-      // End the Elevate session using the current tab's token.
-      await logoutApi()
+      await logoutApi(storageFlow)
     } catch (error) {
       console.error("Backend logout failed:", error)
-    } finally {
-      // Clear only the current flow's local authentication.
-      logoutFlow(storageFlow)
-      clearGuestChoice(storageFlow)
-      setTabFlow(null)
-      clearFromStorage()
-
-      navigate(ROUTES.SHIKSHAGRAHA_REPOSITORY, {
-        replace: true,
-      })
-
-      window.location.reload()
     }
+    logoutFlow(storageFlow)
+    clearGuestChoice(storageFlow)
+    setTabFlow(null)
+    clearFromStorage()
+    clearActivity()
+    navigate(ROUTES.SHIKSHAGRAHA_REPOSITORY, { replace: true })
+    window.location.reload()
+  }
+
+  const handleLoggedInLogout = () => endLoggedInSession()
+
+  //Synchronous check. Returns true when the logged-in session has expired.
+  // Guests and valid sessions return false, so nothing is blocked for them.
+  const isSessionExpired = () => {
+    const tabToken = useUserDataSessionStore.getState().access_token
+    return Boolean(tabToken) && isTokenExpired(tabToken)
   }
 
 
@@ -2858,7 +2939,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
               displayNewSessionButton={![sessionFlowName.ShikshaSamvad, sessionFlowName.DelhiShikshaSamvad, sessionFlowName.OdishaYouth, sessionFlowName.OdishaYouthAI, sessionFlowName.TelanganaPTMPilot, sessionFlowName.Bihar_PTM].includes(activeFlowRoute)}
               content={
                 <>
-                  {flowInfo?.isParentFlow && <CustomFormData layOut={2} selectID="selectedTypeID" selectName="selectedType" selectOptions={(flowInfo.children_flows || []).filter(f => f.active).map(f => ({ label: f.flow_name, value: f.flow_route }))} selectValue={selectedChildFlowRoute} selectClassName="div31" selectOnChange={handleChildFlowChange} showDefaultDropdownText={false} />}
+                  {flowInfo?.isParentFlow && <CustomFormData layOut={2} selectID="selectedTypeID" selectName="selectedType" selectOptions={(flowInfo.children_flows || []).filter(f => f.active).map(f => ({ label: f.flow_name, value: f.flow_route }))} selectValue={selectedChildFlowRoute?? ""} selectClassName="div31" selectOnChange={handleChildFlowChange} showDefaultDropdownText={false} />}
 
 
 

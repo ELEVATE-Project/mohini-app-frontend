@@ -1,16 +1,23 @@
-// Per-flow Elevate token storage. Key: mitra_auth:<flow>
-// Tokens live in localStorage so all tabs in the browser share a login per flow.
-// Guest choices live in sessionStorage so they belong to one tab.
-// expiresAt comes from the JWT exp claim (seconds), stored in milliseconds.
+// Per-flow token storage.
+// Access token: mitra_auth:<flow>. Refresh token: mitra_refresh:<flow>.
+// Both live in localStorage, so all tabs in the browser share a login per flow.
+// Guest choices and the tab flow live in sessionStorage, so they belong to one tab.
+// An expired access token is not removed here. Removing a key fires a storage event that
+// logs out other tabs, and expiry is handled by a refresh, not a logout.
 
 import { TOKEN_STORAGE } from "../constants/auth"
 
-const { LOGIN_PREFIX, GUEST_CHOICE_PREFIX, TAB_FLOW_KEY } = TOKEN_STORAGE
+const { LOGIN_PREFIX, GUEST_CHOICE_PREFIX , REFRESH_PREFIX, TAB_FLOW_KEY } = TOKEN_STORAGE
+
 
 // Tab-local fallback for guest choices, used when sessionStorage is unavailable.
 const memoryGuestChoices = new Set()
 
+// Incremented on every logout. A refresh that started before a logout checks it and discards its result.
+let logoutGeneration = 0
+
 export const tokenKey = flow => `${LOGIN_PREFIX}${flow}`
+const refreshKey = flow => `${REFRESH_PREFIX}${flow}`
 
 export function decodeJwtPayload(token) {
   try {
@@ -36,23 +43,21 @@ export function saveFlowToken(flow, token) {
   return true
 }
 
+// The stored access token for a flow, or null if it is missing or expired.
+// An expired token is left in storage so the refresh can run without a logout event.
 export function getFlowToken(flow) {
   if (!flow) return null
   try {
     const raw = localStorage.getItem(tokenKey(flow))
     if (!raw) return null
     const { token, expiresAt } = JSON.parse(raw)
-    if (!token || Date.now() >= expiresAt) {
-      localStorage.removeItem(tokenKey(flow))
-      return null
-    }
+    if (!token || Date.now() >= expiresAt) return null
     return token
   } catch {
     return null
   }
 }
 
-// True when a valid, unexpired login exists for this flow.
 export function hasFlowToken(flow) {
   return Boolean(getFlowToken(flow))
 }
@@ -61,9 +66,44 @@ export function clearFlowToken(flow) {
   if (flow) localStorage.removeItem(tokenKey(flow))
 }
 
-// Logout for one flow only. Other flows stay logged in.
+export function saveRefreshToken(flow, token) {
+  if (!flow || !token) return false
+  try {
+    localStorage.setItem(refreshKey(flow), token)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function getRefreshToken(flow) {
+  if (!flow) return null
+  try {
+    return localStorage.getItem(refreshKey(flow))
+  } catch {
+    return null
+  }
+}
+
+export function clearRefreshToken(flow) {
+  if (!flow) return
+  try {
+    localStorage.removeItem(refreshKey(flow))
+  } catch {
+    // nothing to clear
+  }
+}
+
+export function currentLogoutGeneration() {
+  return logoutGeneration
+}
+
+// Logout for one flow: removes its access and refresh tokens. Other flows stay logged in.
+// Call logoutApi before this, while the refresh token is still available to send.
 export function logoutFlow(flow) {
+  logoutGeneration += 1
   clearFlowToken(flow)
+  clearRefreshToken(flow)
 }
 
 // Guest choice is remembered for the browser tab session only.

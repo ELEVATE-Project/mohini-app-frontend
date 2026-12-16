@@ -69,7 +69,7 @@ const LanguageSelector = ({
 
   return (
     <div className={`relative z-10 min-w-[100px] max-w-[100px] ${className}`}>
-      <FormData layOut={2} labelName="" id={`${id}ID`} selectID={`${id}ID`} selectName="language" selectOptions={languageList} labelDivClass="text-left text-slate-700" selectValue={chatLanguage} selectClassName={`${DEFAULT_SELECT_CLASS} ${disabled ? "opacity-50 cursor-not-allowed" : ""}`} selectOnChange={e => handleChangeLanguage(e.target.value)} selectDisabled={disabled} />
+      <FormData layOut={2} labelName="" id={`${id}ID`} selectID={`${id}ID`} selectName="language" selectOptions={languageList} labelDivClass="text-left text-slate-700" selectValue={chatLanguage??""} selectClassName={`${DEFAULT_SELECT_CLASS} ${disabled ? "opacity-50 cursor-not-allowed" : ""}`} selectOnChange={e => handleChangeLanguage(e.target.value)} selectDisabled={disabled} />
     </div>
   )
 }

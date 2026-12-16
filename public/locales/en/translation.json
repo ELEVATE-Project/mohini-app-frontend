@@ -181,5 +181,6 @@
     "logoutConfirmMessage": "Are you sure you want to logout?",
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
-    "closeDialog": "Close"
-    }
+    "closeDialog": "Close",
+    "sessionTimeoutTitle": "Your session has expired.\nDo you want to continue?"   
+ }

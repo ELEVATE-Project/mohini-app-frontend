@@ -10,20 +10,20 @@ const cleanupAudioInstance = (audio, detachListeners) => {
   if (typeof detachListeners === "function") {
     try {
       detachListeners()
-    } catch (e) {}
+    } catch (e) { }
   }
   if (!audio) return
   try {
     audio.pause()
-  } catch (e) {}
+  } catch (e) { }
   try {
     audio.currentTime = 0
-  } catch (e) {}
+  } catch (e) { }
   try {
     audio.removeAttribute("src")
     audio.src = ""
     audio.load()
-  } catch (e) {}
+  } catch (e) { }
 }
 
 /**
@@ -75,12 +75,12 @@ const MultipleChoiceQuestions = ({
 
     try {
       stopCurrentAudio()
-    } catch (e) {}
+    } catch (e) { }
 
     if (typeof window !== "undefined" && window.speechSynthesis) {
       try {
         window.speechSynthesis.cancel()
-      } catch (e) {}
+      } catch (e) { }
     }
 
     if (typeof document !== "undefined") {
@@ -89,7 +89,7 @@ const MultipleChoiceQuestions = ({
           try {
             el.pause()
             el.currentTime = 0
-          } catch (e) {}
+          } catch (e) { }
         }
       })
     }
@@ -296,7 +296,7 @@ const MultipleChoiceQuestions = ({
             ? t("chooseOneOption", { defaultValue: "Choose 1 option:" })
             : t("chooseUpToOptions", {
               maxChoices,
-              defaultValue: `Choose up to ${maxChoices} options:`,
+              defaultValue: `Select all options that apply. You can choose upto ${maxChoices} options:`,
             })}
         </span>
         {selectedKeys.length > 0 && (

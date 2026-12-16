@@ -1,7 +1,7 @@
-import { clearFlowToken, getFlowToken } from "./flowTokenStore"
+import { getFlowToken } from "./flowTokenStore"
 import { getTabAuthToken } from "./tabAuth"
-import { getDeviceId } from "../utils/deviceId"
-import { TOKEN_CHECK_PATHS, NO_TOKEN_PATHS } from "../constants/auth"
+import { getDeviceEmail } from "../utils/deviceId"
+import { NO_TOKEN_PATHS } from "../constants/auth"
 
 // Active flow is read from the URL, the same way the chat routes read it.
 const currentFlow = () => new URLSearchParams(window.location.search).get("flow")
@@ -14,15 +14,16 @@ const isPlainJsonBody = data =>
   typeof data === "object" &&
   !Array.isArray(data) &&
   !(data instanceof FormData) &&
-  !(data instanceof Blob)
+  !(data instanceof Blob)&&
+  !(data instanceof URLSearchParams)
 
 // Attach to every axios instance that calls the Mitra backend.
 export function attachAuthInterceptors(instance) {
   instance.interceptors.request.use(config => {
-    // 1. device_id in JSON bodies is the raw browser id. The backend builds the profile email from it.
-    const deviceId = getDeviceId()
-    if (deviceId && isPlainJsonBody(config.data) && !("device_id" in config.data)) {
-      config.data = { ...config.data, device_id: deviceId }
+    // 1. device_id in JSON bodies is the stored profile email, the value the backend matches on.
+    const deviceEmail = getDeviceEmail()
+    if (deviceEmail && isPlainJsonBody(config.data) && !("device_id" in config.data)) {
+      config.data = { ...config.data, device_id: deviceEmail }
     }
 
     // 2. Endpoints that never take an account token.
@@ -47,12 +48,11 @@ export function attachAuthInterceptors(instance) {
     error => {
       const { authFlow, authToken } = error?.config || {}
 
-      if (error?.response?.status === 401 && authToken && matchesAny(error.config, TOKEN_CHECK_PATHS)) {
-        // Only clear the login this request used, and only if it is still the stored one.
-        if (getFlowToken(authFlow) === authToken) {
-          clearFlowToken(authFlow)
-          window.dispatchEvent(new CustomEvent("mitra:auth-expired", { detail: { flow: authFlow } }))
-        }
+      // Any 401 on a request that carried this tab's token means the token was rejected.
+      // Only the token that was sent is reported, and only while it is still the stored one.
+      // AuthGate then refreshes the session, or sends the user to login.
+      if (error?.response?.status === 401 && authToken && getFlowToken(authFlow) === authToken) {
+        window.dispatchEvent(new CustomEvent("mitra:auth-expired", { detail: { flow: authFlow } }))
       }
 
       return Promise.reject(error)

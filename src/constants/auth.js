@@ -13,7 +13,8 @@ export const DEVICE = {
 export const TOKEN_STORAGE = {
   LOGIN_PREFIX: "mitra_auth:",
   GUEST_CHOICE_PREFIX: "mitra_guest:",
-  TAB_FLOW_KEY:"mitra_tab_flow"
+  TAB_FLOW_KEY:"mitra_tab_flow",
+  REFRESH_PREFIX: "mitra_refresh:",
 }
 
 export const AUTH_EVENT_EXPIRED = "mitra:auth-expired"
@@ -22,7 +23,7 @@ export const AUTH_EVENT_EXPIRED = "mitra:auth-expired"
 export const TOKEN_CHECK_PATHS = ["/api/get-profile-details/", "/api/profile/"]
 
 // Requests that never receive the account token.
-export const NO_TOKEN_PATHS = ["/api/storymedia/"]
+export const NO_TOKEN_PATHS = ["/api/storymedia/","/api/generate-access-token/"]
 
 export const WS_CLOSE_CODE = {
   SERVER_REFUSED: 4009,

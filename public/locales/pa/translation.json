@@ -159,5 +159,6 @@
   "logoutConfirmMessage": "ਕੀ ਤੁਸੀਂ ਯਕੀਨੀ ਤੌਰ 'ਤੇ ਲੌਗ ਆਊਟ ਕਰਨਾ ਚਾਹੁੰਦੇ ਹੋ?",
   "openMenu": "ਮੀਨੂ ਖੋਲ੍ਹੋ",
   "closeMenu": "ਮੀਨੂ ਬੰਦ ਕਰੋ",
-  "closeDialog": "ਬੰਦ ਕਰੋ"
+  "closeDialog": "ਬੰਦ ਕਰੋ",
+  "sessionTimeoutTitle": "ਤੁਹਾਡਾ ਸੈਸ਼ਨ ਖਤਮ ਹੋ ਗਿਆ ਹੈ।\nਕੀ ਤੁਸੀਂ ਜਾਰੀ ਰੱਖਣਾ ਚਾਹੁੰਦੇ ਹੋ?"
 }

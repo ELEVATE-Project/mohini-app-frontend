@@ -6,7 +6,7 @@ import ROUTES from "../../url"
 import { URL_PARAMS } from "../../constants/urls"
 import { LANGUAGE_ENUMS } from "../ShikshalokamVoiceChat/enum"
 import { activateSession } from "../../auth/activateSession"
-import { clearFlowToken, getFlowToken, saveFlowToken, setTabFlow } from "../../auth/flowTokenStore"
+import { clearFlowToken, clearRefreshToken, getFlowToken, saveFlowToken, saveRefreshToken, setTabFlow } from "../../auth/flowTokenStore"
 import { verifyElevateToken } from "../../auth/verifyElevateToken"
 import { useChatDataSessionStore, useUserDataSessionStore } from "../../store"
 
@@ -32,6 +32,7 @@ function SsoHandoff() {
 
     const flow = searchParams.get(URL_PARAMS.FLOW)
     const token = searchParams.get(URL_PARAMS.ACCESS_TOKEN)
+    const refreshToken = searchParams.get("refToken")
     const requested = searchParams.get("preferred_language")
     const language = SUPPORTED_LANGUAGES.includes(requested) ? requested : undefined
 
@@ -41,7 +42,13 @@ function SsoHandoff() {
       // Use the token from the URL if present, otherwise the one already stored for this flow
       const activeToken = token || getFlowToken(flow)
       if (!activeToken) throw new Error("No token in URL or storage")
-      if (token) saveFlowToken(flow, token)
+      if (token) {
+        saveFlowToken(flow, token)
+        // The access token and refresh token are replaced together. A token-only handoff
+        // must not keep a refresh token from an earlier login, because it may belong to another account.
+        if (refreshToken) saveRefreshToken(flow, refreshToken)
+        else clearRefreshToken(flow)
+      }
       console.log("[sso] token saved", { fromUrl: !!token })
 
       const profile = await verifyElevateToken(activeToken)
@@ -68,6 +75,7 @@ function SsoHandoff() {
       // Failed login resets only this tab: its flow token, tab flow, and identity/chat session.
       clearFlowToken(flow)
       setTabFlow(null)
+      clearRefreshToken(flow)
       useUserDataSessionStore.setState(useUserDataSessionStore.getInitialState(), true)
       useChatDataSessionStore.setState(useChatDataSessionStore.getInitialState(), true)
       setFailed(true)

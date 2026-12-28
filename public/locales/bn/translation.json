@@ -159,5 +159,8 @@
   "logoutConfirmation": "আপনি কি নিশ্চিত যে আপনি লগ আউট করতে চান?",
   "openMenu": "মেনু খুলুন",
   "closeMenu": "মেনু বন্ধ করুন",
-  "closeDialog": "বন্ধ করুন"
+  "closeDialog": "বন্ধ করুন",
+  "backToSaathiPopup": "আপনি কি সাথীতে ফিরে যেতে চান?",
+  "backToSaathiText": "আপনি কি সাথীতে ফিরে যেতে চান, নাকি এটি নিয়ে কাজ চালিয়ে যেতে চান?",
+  "backToSaathiButton": "সাথীতে ফিরে যান"
 }

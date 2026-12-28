@@ -11,8 +11,11 @@ import { verifyElevateToken } from "../../auth/verifyElevateToken"
 import { useChatDataSessionStore, useUserDataSessionStore } from "../../store"
 
 const SUPPORTED_LANGUAGES = Object.values(LANGUAGE_ENUMS)
+// Session ids handed over in the URL: letters, digits, "-" and "_" only ("null" and "" are rejected).
+const SESSION_ID_PATTERN = /^(?!null$)[A-Za-z0-9_-]{1,128}$/
 
 // Return from the Elevate wrapper: /sso-mitra?flow=&accToken=&preferred_language=
+// Return from Saathi:              /sso-mitra?flow=&accToken=&refToken=&sessionId=&preferred_language=
 function SsoHandoff() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
@@ -35,8 +38,12 @@ function SsoHandoff() {
     const refreshToken = searchParams.get("refToken")
     const requested = searchParams.get("preferred_language")
     const language = SUPPORTED_LANGUAGES.includes(requested) ? requested : undefined
+    // Optional: an existing conversation handed over by Saathi. Restricted to a safe id format,
+    // because it is later put into request URLs (e.g. getChatsFromDB builds ?session= by hand).
+    const requestedSession = searchParams.get(URL_PARAMS.SESSION_ID)
+    const sessionId = SESSION_ID_PATTERN.test(requestedSession || "") ? requestedSession : null
 
-    console.log("[sso] start", { flow, hasToken: !!token, requested, language })
+    console.log("[sso] start", { flow, hasToken: !!token, requested, language, hasSession: !!sessionId })
 
     async function run() {
       // Use the token from the URL if present, otherwise the one already stored for this flow
@@ -55,7 +62,7 @@ function SsoHandoff() {
       if (cancelled) return
       console.log("[sso] verified", { name: profile?.name })
 
-      await activateSession({ flow, token: activeToken, profile, language, fresh: false })
+      await activateSession({ flow, token: activeToken, profile, language, fresh: false, sessionId })
       if (cancelled) return
       console.log("[sso] session activated")
 

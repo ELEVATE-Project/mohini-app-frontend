@@ -159,5 +159,8 @@
   "openMenu": "मेनू उघडा",
   "closeMenu": "मेनू बंद करा",
   "closeDialog": "बंद करा",
-  "sessionTimeoutTitle": "तुमचे सत्र संपले आहे.\nतुम्हाला पुढे सुरू ठेवायचे आहे का?"
+  "sessionTimeoutTitle": "तुमचे सत्र संपले आहे.\nतुम्हाला पुढे सुरू ठेवायचे आहे का?",
+  "backToSaathiPopup": "तुम्हाला साथीवर परत जायचे आहे का?",
+  "backToSaathiText": "तुम्हाला साथीवर परत जायचे आहे की यावर काम सुरू ठेवायचे आहे?",
+  "backToSaathiButton": "साथीवर परत जा"
 }

@@ -45,7 +45,10 @@ export function activateSession({ flow, token, profile, language, fresh = false,
   chat.setFlow(flow)
   // Set after clearFromStorage, so ChatContainer finds a session and does not generate a new one.
   // isOldChatOpen stays at its default (true), so the conversation's history is loaded from the DB.
-  if (sessionId) chat.setSessionId(sessionId)
+  if (sessionId) {
+    chat.setSessionId(sessionId)
+    chat.setHandoffSessionId(sessionId)
+  }
   chat.setIsNewChatOpen(true)
 
   // Needed so LanguageGuard lets the chat route render.

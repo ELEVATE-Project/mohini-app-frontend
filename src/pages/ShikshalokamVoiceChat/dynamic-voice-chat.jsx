@@ -157,6 +157,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
   const profileToUse = useUserStorage()(state => state.profileId)
   const projectIdStore = useChatStorage()(state => state.projectId)
   const sessionId = useChatStorage()(state => state.sessionId)
+  const handoffSessionId = useChatStorage()(state => state.handoffSessionId)
   const setChatLanguage = useSiteDataSessionStore(state => state.setChatLanguage)
   const setHasSelectedLanguage = useSiteDataSessionStore(state => state.setHasSelectedLanguage)
   const setLangProgress = useChatStorage()(state => state.setLangProgress)
@@ -247,12 +248,28 @@ const DynamicVoiceChat = ({ type = "" }) => {
   })
 
   // isFetched: true once the history request has finished, whether it succeeded or failed.
-  const { data: chatSessionData, isFetched: isChatSessionFetched } = useQuery({
+  const {
+    data: chatSessionData,
+    isFetched: isChatSessionFetched,
+    isError: isChatSessionError,
+    isFetching: isChatSessionFetching,
+    refetch: refetchChatSession,
+  } = useQuery({
     queryKey: [API_ENDPOINTS.GET_COMPANY_CHAT, sessionId],
     queryFn: () => getChatsFromDB(sessionId),
     enabled: !!sessionId,
     refetchOnWindowFocus: false,
   })
+
+  // A conversation handed over by Saathi must not start until its saved messages are loaded.
+  const isHandoffHistoryMissing = !!sessionId && sessionId === handoffSessionId && !chatSessionData
+  // Stays true while a retry is running, so the message does not flicker.
+  const [hasHistoryLoadFailed, setHasHistoryLoadFailed] = useState(false)
+  useEffect(() => {
+    if (isChatSessionError) setHasHistoryLoadFailed(true)
+    else if (chatSessionData) setHasHistoryLoadFailed(false)
+  }, [isChatSessionError, chatSessionData])
+  const showHistoryRetry = isHandoffHistoryMissing && hasHistoryLoadFailed && !chatHistory?.length
 
   // Session details. A session started from Saathi has reference_from "saathi" and a return_url.
   const { data: sessionDetails } = useQuery({
@@ -710,6 +727,8 @@ const DynamicVoiceChat = ({ type = "" }) => {
         msg: isBot ? messageToUse : chat?.message,
         source: isBot ? "bot" : "user",
         updated_at: chat?.id,
+        // Already saved on the server, so the cleanup on reload (chat-container) must keep it.
+        received: true,
       },
     }
   }
@@ -929,6 +948,12 @@ const DynamicVoiceChat = ({ type = "" }) => {
         return
       }
 
+      // For a session handed over by Saathi, a failed request is not an empty chat. Save nothing,
+      // so a retry or a reload can still restore the messages.
+      if (isHandoffHistoryMissing) {
+        return
+      }
+
       try {
         const sortedResult = quickSort(Array.isArray(chatSessionData?.results) ? chatSessionData.results : [], compareById)
         const intro_message = introMessage
@@ -997,7 +1022,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
         setIsLoading(false)
       }
     }
-  }, [introMessage, sessionId, chatSessionData, isChatSessionFetched])
+  }, [introMessage, sessionId, chatSessionData, isChatSessionFetched, isHandoffHistoryMissing])
 
   /**
    * Handles chat session button clicks from sidebar
@@ -1392,7 +1417,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
     if (!activeFlowRoute || ![sessionFlowName.LoginMiStory].includes(activeFlowRoute)) {
       handleCompanyChatCall()
     }
-  }, [companyBotData, introMessage, chatSessionData, isChatSessionFetched, activeFlowInfo])
+  }, [companyBotData, introMessage, chatSessionData, isChatSessionFetched, isHandoffHistoryMissing, activeFlowInfo])
 
   // ========================================================================
   // SECTION: Lifecycle & Browser Events (Execution Order: 1 - On Mount)
@@ -3008,7 +3033,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
           </div>
         </div>
       )}
-      {(isInitialising || isLoading || (!introMessageData && !introMessage) || endStoryMutation.isPending) && (
+      {((isInitialising && !showHistoryRetry) || isLoading || (!introMessageData && !introMessage) || endStoryMutation.isPending) && (
         <div className="loader-load-spinner">
           <div className="div67">
             <BiLoader className="loader-rotate-loader loader-icon" />
@@ -3097,7 +3122,20 @@ const DynamicVoiceChat = ({ type = "" }) => {
                 ))}
             </ul>
           )}
-          {showHomepage && (
+          {showHistoryRetry && (
+            <div className="flex flex-col items-center gap-4 px-4 py-16 text-center text-slate-700" role="alert">
+              <p className="text-lg font-medium">{t("historyLoadFailed")}</p>
+              <button
+                type="button"
+                onClick={() => refetchChatSession()}
+                disabled={isChatSessionFetching}
+                className="h-11 px-5 rounded-lg bg-[#572E91] text-white font-medium disabled:opacity-50"
+              >
+                {t("tryAgain")}
+              </button>
+            </div>
+          )}
+          {showHomepage && !showHistoryRetry && (
             <>
               {activeFlowRoute &&
                 (() => {

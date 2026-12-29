@@ -56,6 +56,3 @@ export const CONVERSATION_USER_TYPES = {
     USER: "user",
     BOT: "bot"
 }
-
-// reference_from value of sessions started from the Saathi app
-export const SAATHI_REFERENCE = "saathi"

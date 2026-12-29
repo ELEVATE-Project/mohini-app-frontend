@@ -5,7 +5,7 @@ import { FiLogOut, FiMenu, FiPlus, FiX } from "react-icons/fi"
 import LanguageSelector from "./LanguageSelector"
 import ConfirmDialog from "./ConfirmDialog"
 
-export default function LoggedInChatSidebar({ userName, onNewChat, onProfile, onLogout, languageLocked = false }) {
+export default function LoggedInChatSidebar({ userName, onNewChat, onProfile, onLogout, languageLocked = false, showNewChat = true, logoutDisabled = false }) {
   const { t } = useTranslation()
   const [isOpen, setIsOpen] = useState(false)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
@@ -42,19 +42,21 @@ export default function LoggedInChatSidebar({ userName, onNewChat, onProfile, on
           )}
         </div>
 
-        <div className="flex flex-col border-t border-slate-200" style={{ padding: "10px 12px", gap: "2px" }}>
-          <button
-            type="button"
-            onClick={() => {
-              close()
-              onNewChat()
-            }}
-            className="w-full h-12 rounded-xl text-white font-medium flex items-center justify-start gap-2.5 px-4"
-            style={{ backgroundColor: "#572E91" }}
-          >
-            <FiPlus className="text-xl shrink-0" /> {t("newChat")}
-          </button>
-        </div>
+        {showNewChat && (
+          <div className="flex flex-col border-t border-slate-200" style={{ padding: "10px 12px", gap: "2px" }}>
+            <button
+              type="button"
+              onClick={() => {
+                close()
+                onNewChat()
+              }}
+              className="w-full h-12 rounded-xl text-white font-medium flex items-center justify-start gap-2.5 px-4"
+              style={{ backgroundColor: "#572E91" }}
+            >
+              <FiPlus className="text-xl shrink-0" /> {t("newChat")}
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="flex flex-col w-full min-w-0 bg-white">
@@ -70,7 +72,8 @@ export default function LoggedInChatSidebar({ userName, onNewChat, onProfile, on
           <button
             type="button"
             onClick={() => setShowLogoutConfirm(true)}
-            className="h-10 md:h-11 px-4 rounded-xl text-white text-sm font-medium flex items-center gap-1.5 shrink-0"
+            disabled={logoutDisabled}
+            className="h-10 md:h-11 px-4 rounded-xl text-white text-sm font-medium flex items-center gap-1.5 shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
             style={{ backgroundColor: "#572E91" }}
           >
             <FiLogOut className="text-base shrink-0" /> {t("logout")}
@@ -102,15 +105,17 @@ export default function LoggedInChatSidebar({ userName, onNewChat, onProfile, on
           <div className="mobile-lang-wrapper" style={{ width: "161px", height: "50px" }}>
             {languageSelector}
           </div>
-          <button
-            type="button"
-            onClick={onNewChat}
-            aria-label={t("newChat")}
-            className="flex shrink-0 items-center justify-center border border-slate-300 bg-white text-slate-900"
-            style={{ width: "50px", height: "50px", borderRadius: "30px", padding: "10px 11px" }}
-          >
-            <FiPlus className="text-2xl" />
-          </button>
+          {showNewChat && (
+            <button
+              type="button"
+              onClick={onNewChat}
+              aria-label={t("newChat")}
+              className="flex shrink-0 items-center justify-center border border-slate-300 bg-white text-slate-900"
+              style={{ width: "50px", height: "50px", borderRadius: "30px", padding: "10px 11px" }}
+            >
+              <FiPlus className="text-2xl" />
+            </button>
+          )}
         </div>
       </header>
 

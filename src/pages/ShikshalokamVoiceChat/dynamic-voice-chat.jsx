@@ -271,8 +271,8 @@ const DynamicVoiceChat = ({ type = "" }) => {
   }, [isChatSessionError, chatSessionData])
   const showHistoryRetry = isHandoffHistoryMissing && hasHistoryLoadFailed && !chatHistory?.length
 
-  // Session details. A session started from Saathi has reference_from "saathi" and a return_url.
-  const { data: sessionDetails } = useQuery({
+  // Session details. A session started from another app (e.g. Saathi) has reference_from and a return_url.
+  const { data: sessionDetails, isLoading: isSessionDetailsLoading } = useQuery({
     queryKey: [API_ENDPOINTS.GET_CHAT_SESSION, sessionId],
     queryFn: () => getChatSessionApi({ sessionId }).then(res => res?.data?.results?.[0] ?? null),
     enabled: !!sessionId,
@@ -280,6 +280,11 @@ const DynamicVoiceChat = ({ type = "" }) => {
     refetchOnWindowFocus: false,
   })
   const saathiReturnUrl = useMemo(() => getSaathiReturnUrl(sessionDetails), [sessionDetails])
+  // A session started from another app can only be continued here, so the page header and New chat,
+  // which start new sessions, are hidden. While the details of a handed-over session are still
+  // loading they stay hidden too, so they do not appear for a moment.
+  // Logout and the language selector are disabled for the same sessions.
+  const isExternalSession = !!saathiReturnUrl || (!!sessionId && sessionId === handoffSessionId && isSessionDetailsLoading)
   // Read by the back-button handler, which is registered once and would otherwise see a stale value.
   const saathiReturnUrlRef = useRef(null)
   saathiReturnUrlRef.current = saathiReturnUrl
@@ -2997,7 +3002,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
       }
 
       {!accessToken && chatLanguage && acceptedTnc === "ONGOING" && !isLoading && activeFlowRoute && !shouldFetchChatSession && <PrivacyPolicyPopup tncText={t([`config.${activeFlowRoute}.tncText`, `config.default.tncText`, tncText])} onAccept={handleAcceptTnC} useStaticText={false} />}
-      {(!accessToken || flowInfo?.isParentFlow) && (
+      {!isExternalSession && (!accessToken || flowInfo?.isParentFlow) && (
         <div className={`div27`}>
           <div className={isMobile ? "div30_a" : "div30"}>
             <MainHeader
@@ -3574,9 +3579,11 @@ const DynamicVoiceChat = ({ type = "" }) => {
       <LoggedInChatSidebar
         userName={firstName}
         onNewChat={() => resetChat()}
+        showNewChat={!isExternalSession}
+        logoutDisabled={isExternalSession}
         onProfile={handleLoggedInProfile}
         onLogout={handleLoggedInLogout}
-        languageLocked={hasUserReplied}
+        languageLocked={hasUserReplied || isExternalSession}
       />
       <div className="flex-1 min-w-0 flex flex-col min-h-screen pt-16 md:pt-0">{mainContent}</div>
     </div>

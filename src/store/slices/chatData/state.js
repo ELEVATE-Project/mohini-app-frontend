@@ -6,6 +6,8 @@ export const INITIAL_STATE = (set, get, store) => ({
   introMessage: null,
   flow: null,
   sessionId: null,
+  // Set when the current session was handed over by another app (Saathi).
+  handoffSessionId: null,
   isOldChatOpen: true,
   isNewChatOpen: false,
   langProgress: null,
@@ -44,6 +46,8 @@ export const INITIAL_STATE = (set, get, store) => ({
   getStrandStep: () => get().strandStep,
 
   setSessionId: sessionId => set({ sessionId }),
+
+  setHandoffSessionId: handoffSessionId => set({ handoffSessionId }),
 
   getSessionId: () => get().sessionId,
 

@@ -7,7 +7,9 @@ import { decodeJwtPayload } from "./flowTokenStore"
 // Makes the verified Elevate login the one this tab uses for this flow.
 // A tab keeps its profile and conversation only for the same account on the same flow.
 // The token itself is already saved in localStorage by saveFlowToken, shared by all tabs.
-export function activateSession({ flow, token, profile, language, fresh = false }) {
+// sessionId: an existing conversation handed over by another app (Saathi). When given, the tab
+// uses it instead of generating a new one. Without it, behaviour is unchanged.
+export function activateSession({ flow, token, profile, language, fresh = false, sessionId = null }) {
   const selectedLanguage = useSiteDataSessionStore.getState().chatLanguage
   const chatLanguage = language || selectedLanguage || LANGUAGE_ENUMS.ENGLISH
 
@@ -22,8 +24,12 @@ export function activateSession({ flow, token, profile, language, fresh = false 
   const hasTabSession = Boolean(chatBefore.sessionId) && chatBefore.flow === flow
   const accountChanged = previousAccountId !== accountId
 
-  // New session on fresh login, a different flow, no tab session, or a different account.
-  const needsNewSession = fresh || !hasTabSession || accountChanged
+  // A handed-over session that differs from the tab's current one is a different conversation.
+  const handoffChangesSession = Boolean(sessionId) && sessionId !== chatBefore.sessionId
+
+  // New session on fresh login, a different flow, no tab session, a different account,
+  // or a different handed-over conversation.
+  const needsNewSession = fresh || !hasTabSession || accountChanged || handoffChangesSession
   if (needsNewSession) clearFromStorage()
 
   const user = useUserDataSessionStore.getState()
@@ -37,6 +43,12 @@ export function activateSession({ flow, token, profile, language, fresh = false 
 
   const chat = useChatDataSessionStore.getState()
   chat.setFlow(flow)
+  // Set after clearFromStorage, so ChatContainer finds a session and does not generate a new one.
+  // isOldChatOpen stays at its default (true), so the conversation's history is loaded from the DB.
+  if (sessionId) {
+    chat.setSessionId(sessionId)
+    chat.setHandoffSessionId(sessionId)
+  }
   chat.setIsNewChatOpen(true)
 
   // Needed so LanguageGuard lets the chat route render.

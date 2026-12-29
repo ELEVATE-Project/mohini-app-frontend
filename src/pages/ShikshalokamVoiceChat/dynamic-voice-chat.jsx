@@ -11,7 +11,7 @@ import { postNonLlmChat } from "../../api/endpoints/chat_flow"
 import { extractStoryData, extractTextBlocks, getEditorContentBlocks, handleMultipleUploads } from "../../utils/story"
 import { FaCircle } from "react-icons/fa6"
 import { FaMicrophone, FaRegStopCircle } from "react-icons/fa"
-import { FiDownload } from "react-icons/fi"
+import { FiArrowLeft, FiDownload, FiExternalLink } from "react-icons/fi"
 import { FLOW_CONFIG } from "../../config/flowConfig"
 import { getChatSessionApi, getCompanyBotApi } from "api/endpoints/chat"
 import { getSessionDetails } from "../../services/api.service"
@@ -58,6 +58,7 @@ import useSmartChatStorage from "hooks/useSmartChatStorage"
 import useUrlFlow from "../../hooks/useUrlFlow"
 import useUserDataSessionStore from "store/slices/userData/userDataSession"
 import useVoiceRecord, { default_wave_surfer_config } from "../interview-text-voice/useVoiceRecord"
+import { getSaathiReturnUrl } from "../../utils/saathi"
 import WaveSurferPlayer from "../interview-text-voice/voice-player"
 import { apiClient } from "../../api/client"
 import CustomFormData from "../../components/Form/FormData"
@@ -156,6 +157,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
   const profileToUse = useUserStorage()(state => state.profileId)
   const projectIdStore = useChatStorage()(state => state.projectId)
   const sessionId = useChatStorage()(state => state.sessionId)
+  const handoffSessionId = useChatStorage()(state => state.handoffSessionId)
   const setChatLanguage = useSiteDataSessionStore(state => state.setChatLanguage)
   const setHasSelectedLanguage = useSiteDataSessionStore(state => state.setHasSelectedLanguage)
   const setLangProgress = useChatStorage()(state => state.setLangProgress)
@@ -245,12 +247,47 @@ const DynamicVoiceChat = ({ type = "" }) => {
     refetchOnMount: false,
   })
 
-  const { data: chatSessionData } = useQuery({
+  // isFetched: true once the history request has finished, whether it succeeded or failed.
+  const {
+    data: chatSessionData,
+    isFetched: isChatSessionFetched,
+    isError: isChatSessionError,
+    isFetching: isChatSessionFetching,
+    refetch: refetchChatSession,
+  } = useQuery({
     queryKey: [API_ENDPOINTS.GET_COMPANY_CHAT, sessionId],
     queryFn: () => getChatsFromDB(sessionId),
     enabled: !!sessionId,
     refetchOnWindowFocus: false,
   })
+
+  // A conversation handed over by Saathi must not start until its saved messages are loaded.
+  const isHandoffHistoryMissing = !!sessionId && sessionId === handoffSessionId && !chatSessionData
+  // Stays true while a retry is running, so the message does not flicker.
+  const [hasHistoryLoadFailed, setHasHistoryLoadFailed] = useState(false)
+  useEffect(() => {
+    if (isChatSessionError) setHasHistoryLoadFailed(true)
+    else if (chatSessionData) setHasHistoryLoadFailed(false)
+  }, [isChatSessionError, chatSessionData])
+  const showHistoryRetry = isHandoffHistoryMissing && hasHistoryLoadFailed && !chatHistory?.length
+
+  // Session details. A session started from another app (e.g. Saathi) has reference_from and a return_url.
+  const { data: sessionDetails, isLoading: isSessionDetailsLoading } = useQuery({
+    queryKey: [API_ENDPOINTS.GET_CHAT_SESSION, sessionId],
+    queryFn: () => getChatSessionApi({ sessionId }).then(res => res?.data?.results?.[0] ?? null),
+    enabled: !!sessionId,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  })
+  const saathiReturnUrl = useMemo(() => getSaathiReturnUrl(sessionDetails), [sessionDetails])
+  // A session started from another app can only be continued here, so the page header and New chat,
+  // which start new sessions, are hidden. While the details of a handed-over session are still
+  // loading they stay hidden too, so they do not appear for a moment.
+  // Logout and the language selector are disabled for the same sessions.
+  const isExternalSession = !!saathiReturnUrl || (!!sessionId && sessionId === handoffSessionId && isSessionDetailsLoading)
+  // Read by the back-button handler, which is registered once and would otherwise see a stale value.
+  const saathiReturnUrlRef = useRef(null)
+  saathiReturnUrlRef.current = saathiReturnUrl
 
   const partialUpdateStoryByIdMutation = useMutation({ mutationFn: partialUpdateStoryById })
 
@@ -695,6 +732,8 @@ const DynamicVoiceChat = ({ type = "" }) => {
         msg: isBot ? messageToUse : chat?.message,
         source: isBot ? "bot" : "user",
         updated_at: chat?.id,
+        // Already saved on the server, so the cleanup on reload (chat-container) must keep it.
+        received: true,
       },
     }
   }
@@ -906,6 +945,20 @@ const DynamicVoiceChat = ({ type = "" }) => {
         return
       }
 
+      // Wait for the session's saved messages before building the chat. Building it with only the
+      // intro would make the length check above skip the history when it arrives (e.g. a user
+      // returning from Saathi to an existing session in a new tab). The effect that calls this
+      // re-runs when the request finishes. If the request fails, the intro is still shown.
+      if (sessionId && !isChatSessionFetched) {
+        return
+      }
+
+      // For a session handed over by Saathi, a failed request is not an empty chat. Save nothing,
+      // so a retry or a reload can still restore the messages.
+      if (isHandoffHistoryMissing) {
+        return
+      }
+
       try {
         const sortedResult = quickSort(Array.isArray(chatSessionData?.results) ? chatSessionData.results : [], compareById)
         const intro_message = introMessage
@@ -974,7 +1027,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
         setIsLoading(false)
       }
     }
-  }, [introMessage, sessionId, chatSessionData])
+  }, [introMessage, sessionId, chatSessionData, isChatSessionFetched, isHandoffHistoryMissing])
 
   /**
    * Handles chat session button clicks from sidebar
@@ -1369,7 +1422,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
     if (!activeFlowRoute || ![sessionFlowName.LoginMiStory].includes(activeFlowRoute)) {
       handleCompanyChatCall()
     }
-  }, [companyBotData, introMessage, chatSessionData, activeFlowInfo])
+  }, [companyBotData, introMessage, chatSessionData, isChatSessionFetched, isHandoffHistoryMissing, activeFlowInfo])
 
   // ========================================================================
   // SECTION: Lifecycle & Browser Events (Execution Order: 1 - On Mount)
@@ -1449,6 +1502,12 @@ const DynamicVoiceChat = ({ type = "" }) => {
       console.log("Can go back 3?", window.history.length > 3)
       // A session popup is open: it owns the back button until Yes or No answers it.
       if (Swal.isVisible()) return
+      // Session started from Saathi: offer to go back there instead of the leave-conversation popup.
+      // Yes opens Saathi's return_url; No keeps the user on this chat.
+      if (saathiReturnUrlRef.current) {
+        showConfirmationPopup(goBackToSaathi, stayOnPage, { title: t("backToSaathiPopup"), compact: true })
+        return
+      }
       if ((acceptedTnc || acceptedTnc === "ONGOING") && currentFlow) {
         if (ssoNavigationTriggered && accessToken) {
           console.log("isnide navigate happens")
@@ -2414,6 +2473,14 @@ const DynamicVoiceChat = ({ type = "" }) => {
     window.history.pushState(null, "", window.location.href)
   }
 
+  // Leaves Mitra for the Saathi page this session came from. The URL is already checked to be http(s).
+  function goBackToSaathi() {
+    const url = saathiReturnUrlRef.current
+    if (!url) return
+    stopAllAudio()
+    window.location.assign(url)
+  }
+
   const handleDownloadStop = () => {
     setTriggerDownload(false)
     setIsLoading(false)
@@ -2935,7 +3002,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
       }
 
       {!accessToken && chatLanguage && acceptedTnc === "ONGOING" && !isLoading && activeFlowRoute && !shouldFetchChatSession && <PrivacyPolicyPopup tncText={t([`config.${activeFlowRoute}.tncText`, `config.default.tncText`, tncText])} onAccept={handleAcceptTnC} useStaticText={false} />}
-      {(!accessToken || flowInfo?.isParentFlow) && (
+      {!isExternalSession && (!accessToken || flowInfo?.isParentFlow) && (
         <div className={`div27`}>
           <div className={isMobile ? "div30_a" : "div30"}>
             <MainHeader
@@ -2971,7 +3038,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
           </div>
         </div>
       )}
-      {(isInitialising || isLoading || (!introMessageData && !introMessage) || endStoryMutation.isPending) && (
+      {((isInitialising && !showHistoryRetry) || isLoading || (!introMessageData && !introMessage) || endStoryMutation.isPending) && (
         <div className="loader-load-spinner">
           <div className="div67">
             <BiLoader className="loader-rotate-loader loader-icon" />
@@ -3060,7 +3127,20 @@ const DynamicVoiceChat = ({ type = "" }) => {
                 ))}
             </ul>
           )}
-          {showHomepage && (
+          {showHistoryRetry && (
+            <div className="flex flex-col items-center gap-4 px-4 py-16 text-center text-slate-700" role="alert">
+              <p className="text-lg font-medium">{t("historyLoadFailed")}</p>
+              <button
+                type="button"
+                onClick={() => refetchChatSession()}
+                disabled={isChatSessionFetching}
+                className="h-11 px-5 rounded-lg bg-[#572E91] text-white font-medium disabled:opacity-50"
+              >
+                {t("tryAgain")}
+              </button>
+            </div>
+          )}
+          {showHomepage && !showHistoryRetry && (
             <>
               {activeFlowRoute &&
                 (() => {
@@ -3317,6 +3397,38 @@ const DynamicVoiceChat = ({ type = "" }) => {
                       </button>
                     </div>
                   )}
+                  {saathiReturnUrl && (
+                    <div className="py-6">
+                      <ChatMessage
+                        botNameToDisplay={botNameToDisplay}
+                        userType="bot"
+                        message={t("backToSaathiText")}
+                        isTalking={false}
+                        handleOnStopSpeaking={() => handleOnStopSpeaking()}
+                        handleOnSpeaking={() => {
+                          const message_to_use = t("backToSaathiText")
+                          handleOnSpeaking(message_to_use, "back-to-saathi-id", { msg: message_to_use, updated_at: "back-to-saathi-id", source: "bot" })
+                        }}
+                        isAnyPlaying={!!hasOverRideId || isTalking}
+                        isPlaying={hasOverRideId === "back-to-saathi-id"}
+                        isStreamingComplete={isStreamingComplete}
+                        setNotMute={setIsMute}
+                        chatId={"back-to-saathi-id"}
+                        isStaticMessage={true}
+                      />
+                      <div className="div20">
+                        <button className="clickable-button" onClick={goBackToSaathi} disabled={isLoading || isPdfDownloading}>
+                          <div className="download-story-div">
+                            <span className="flex items-center gap-1">
+                              <FiArrowLeft className="icon-1" />
+                              <FiExternalLink className="icon-1" />
+                            </span>
+                            <span className="div16">{t("backToSaathiButton")}</span>
+                          </div>
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </>
@@ -3467,9 +3579,11 @@ const DynamicVoiceChat = ({ type = "" }) => {
       <LoggedInChatSidebar
         userName={firstName}
         onNewChat={() => resetChat()}
+        showNewChat={!isExternalSession}
+        logoutDisabled={isExternalSession}
         onProfile={handleLoggedInProfile}
         onLogout={handleLoggedInLogout}
-        languageLocked={hasUserReplied}
+        languageLocked={hasUserReplied || isExternalSession}
       />
       <div className="flex-1 min-w-0 flex flex-col min-h-screen pt-16 md:pt-0">{mainContent}</div>
     </div>

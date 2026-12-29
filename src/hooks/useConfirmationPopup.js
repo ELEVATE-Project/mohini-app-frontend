@@ -16,6 +16,23 @@ const SESSION_POPUP = {
   },
 }
 
+// Small popup matching the logout confirmation (components/ConfirmDialog.jsx).
+const COMPACT_POPUP = {
+  width: 384,
+  padding: "1.5rem",
+  buttonsStyling: false,
+  showCloseButton: true,
+  reverseButtons: true, // No on the left, Yes on the right, like the logout dialog
+  customClass: {
+    popup: "!rounded-2xl !bg-white !shadow-xl",
+    closeButton: "!absolute !right-3 !top-3 !m-0 !h-8 !w-8 !rounded-full !text-2xl !text-slate-600 hover:!bg-slate-100",
+    htmlContainer: "!m-0 !pt-4 !pl-0 !pr-6 !pb-0 !text-left !text-base !text-slate-600",
+    actions: "!m-0 !mt-6 !w-full !gap-3",
+    confirmButton: SESSION_POPUP.customClass.confirmButton,
+    cancelButton: SESSION_POPUP.customClass.cancelButton,
+  },
+}
+
 export const useConfirmationPopup = () => {
   const { t } = useTranslation()
 
@@ -37,11 +54,14 @@ export const useConfirmationPopup = () => {
   // options (all optional):
   //   title  text shown as the title. Default: popUpChanges
   //   html   HTML body instead of a title. Pass sanitised content.
+  //   compact  true = small popup in the logout-dialog design (title is shown as body text)
   const showConfirmationPopup = async (yesButtonAction, noButtonAction, options = {}) => {
-    const { title, html } = options
+    const { title, html, compact = false } = options
+    const message = title ?? t("popUpChanges")
 
     const result = await Swal.fire({
-      ...(html ? { html } : { title: title ?? t("popUpChanges") }),
+      ...(compact ? COMPACT_POPUP : {}),
+      ...(html ? { html } : compact ? { text: message } : { title: message }),
       showCancelButton: true,
       confirmButtonText: t("confirmChanges"),
       cancelButtonText: t("denyButton"),

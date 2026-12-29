@@ -182,5 +182,12 @@
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "closeDialog": "Close",
-    "sessionTimeoutTitle": "Your session has expired.\nDo you want to continue?"   
+    "sessionTimeoutTitle": "Your session has expired.\nDo you want to continue?",
+    "backToSaathiPopup": "Do you want to go back to Saathi?",
+    "backToSaathiText": "Would you like to go back to Saathi or keep working on it?",
+    "backToSaathiButton": "Go back to Saathi",
+    "sessionOpenFailed": "We couldn't open this conversation",
+    "historyLoadFailed": "We couldn't load your earlier messages",
+    "tryAgain": "Try again",
+    "goToHome": "Go to home"
  }

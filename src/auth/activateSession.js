@@ -3,6 +3,7 @@ import { clearFromStorage } from "../services/storage_service"
 import { setLanguage } from "../i18n"
 import { useSiteDataSessionStore, useUserDataSessionStore, useChatDataSessionStore } from "../store"
 import { decodeJwtPayload } from "./flowTokenStore"
+import { markActivity } from "./sessionActivity"
 
 // Makes the verified Elevate login the one this tab uses for this flow.
 // A tab keeps its profile and conversation only for the same account on the same flow.
@@ -30,7 +31,12 @@ export function activateSession({ flow, token, profile, language, fresh = false,
   // New session on fresh login, a different flow, no tab session, a different account,
   // or a different handed-over conversation.
   const needsNewSession = fresh || !hasTabSession || accountChanged || handoffChangesSession
-  if (needsNewSession) clearFromStorage()
+  if (needsNewSession) {
+    clearFromStorage()
+    // A new session starts with a fresh idle clock. The clock is shared by all tabs, so an old value
+    // from an earlier visit would open the inactivity popup as soon as the chat loads.
+    markActivity(true)
+  }
 
   const user = useUserDataSessionStore.getState()
   user.setAccessToken(token)

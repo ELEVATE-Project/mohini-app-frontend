@@ -8,6 +8,7 @@ import { LANGUAGE_ENUMS } from "../ShikshalokamVoiceChat/enum"
 import { activateSession } from "../../auth/activateSession"
 import { checkHandoffSession } from "../../auth/checkHandoffSession"
 import { clearFlowToken, clearRefreshToken, getFlowToken, saveFlowToken, saveRefreshToken, setTabFlow } from "../../auth/flowTokenStore"
+import { markActivity } from "../../auth/sessionActivity"
 import { verifyElevateToken } from "../../auth/verifyElevateToken"
 import { useChatDataSessionStore, useUserDataSessionStore } from "../../store"
 
@@ -80,6 +81,9 @@ function SsoHandoff() {
 
       await activateSession({ flow, token: activeToken, profile, language, fresh: false, sessionId })
       if (cancelled) return
+      // Arriving here counts as activity. The idle clock is shared by all tabs and may hold an old value,
+      // which would open the inactivity popup as soon as the chat loads.
+      markActivity(true)
       console.log("[sso] session activated")
 
       navigate(`${ROUTES.COMMON_CHAT}?flow=${encodeURIComponent(flow)}`, { replace: true })

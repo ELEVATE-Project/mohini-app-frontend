@@ -25,11 +25,13 @@ export function useChatWebhook(url: string, options: UseChatWebhookOptions = {})
   const reconnectCount = useRef(1)
   const reconnectTimeout = useRef<null | NodeJS.Timeout>(null)
   const socketQueue = useRef<any[]>([])
+  const isUnmounted = useRef(false)
 
   const [isConnected, setIsConnected] = useState(false)
 
   const connect = useCallback(() => {
-    if (!url) return
+    // A request that finishes after the page is left must not open a new socket.
+    if (!url || isUnmounted.current) return
 
     if (ws.current && (ws.current.readyState === WebSocket.CONNECTING || ws.current.readyState === WebSocket.OPEN)) {
       return
@@ -97,6 +99,26 @@ export function useChatWebhook(url: string, options: UseChatWebhookOptions = {})
       socketQueue.current.push(message)
     }
     return false
+  }, [])
+
+  // Closes the socket when the component unmounts. This is separate from the effect below, whose cleanup
+  // also runs when a callback changes: closing there would drop a live conversation.
+  useEffect(() => {
+    isUnmounted.current = false
+
+    return () => {
+      isUnmounted.current = true
+      socketQueue.current = []
+      const socket = ws.current
+      ws.current = null
+      if (!socket) return
+      // Handlers are removed first, so this close does not reconnect or show a popup on the next page.
+      socket.onopen = null
+      socket.onmessage = null
+      socket.onerror = null
+      socket.onclose = null
+      socket.close()
+    }
   }, [])
 
   useEffect(() => {

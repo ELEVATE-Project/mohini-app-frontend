@@ -58,7 +58,7 @@ import useSmartChatStorage from "hooks/useSmartChatStorage"
 import useUrlFlow from "../../hooks/useUrlFlow"
 import useUserDataSessionStore from "store/slices/userData/userDataSession"
 import useVoiceRecord, { default_wave_surfer_config } from "../interview-text-voice/useVoiceRecord"
-import { getSaathiReturnUrl } from "../../utils/saathi"
+import { getSaathiReturnUrl, leaveChatTo } from "../../utils/saathi"
 import WaveSurferPlayer from "../interview-text-voice/voice-player"
 import { apiClient } from "../../api/client"
 import CustomFormData from "../../components/Form/FormData"
@@ -72,6 +72,7 @@ import { logoutApi } from "../../api/endpoints/auth"
 import { isTokenExpired } from "../../auth/tokenExpiry"
 import { buildWrapperLoginUrl } from "../../auth/wrapperUrl"
 import useSessionTimeout from "../../hooks/useSessionTimeout"
+import { getLandingPath } from "../../hooks/useLanguageGuard"
 import { clearActivity } from "../../auth/sessionActivity"
 import { refreshAccessToken } from "../../auth/refreshSession"
 const cookies = new Cookies()
@@ -288,6 +289,8 @@ const DynamicVoiceChat = ({ type = "" }) => {
   // Read by the back-button handler, which is registered once and would otherwise see a stale value.
   const saathiReturnUrlRef = useRef(null)
   saathiReturnUrlRef.current = saathiReturnUrl
+  // True once the user is leaving for Saathi. Leaving moves back in history, which must not open the back popup.
+  const isLeavingToSaathiRef = useRef(false)
 
   const partialUpdateStoryByIdMutation = useMutation({ mutationFn: partialUpdateStoryById })
 
@@ -1497,6 +1500,7 @@ const DynamicVoiceChat = ({ type = "" }) => {
   useEffect(() => {
     const currentFlow = activeFlowRoute
     const handleBack = () => {
+      if (isLeavingToSaathiRef.current) return
       console.log("History length:", window.history.length)
       console.log("Can go back 1?", window.history.length > 1)
       console.log("Can go back 3?", window.history.length > 3)
@@ -2465,20 +2469,31 @@ const DynamicVoiceChat = ({ type = "" }) => {
   }
 
   function navigateSsoFlow(rerouteURL) {
-    console.log("navigating -2")
-    navigate(-2)
+    // Opened from the older /sso link: go back to the app that opened it.
+    if (rerouteURL) {
+      navigate(-2)
+      return
+    }
+    // Open the language selection page directly. Counting history steps is unreliable: the login pages,
+    // a saved login, reloads and session popups all change how many entries are behind the chat.
+    // The flow is read from the URL, because the stored flow can be a child flow.
+    const flow = new URLSearchParams(window.location.search).get("flow") || storageFlow
+    navigate(getLandingPath(flow), { replace: true })
+    window.location.reload()
   }
 
   function stayOnPage() {
-    window.history.pushState(null, "", window.location.href)
+    // For a Saathi session the entry is marked as added by the chat, so leaveChatTo can step back over it.
+    window.history.pushState(saathiReturnUrlRef.current ? { isCustom: true } : null, "", window.location.href)
   }
 
   // Leaves Mitra for the Saathi page this session came from. The URL is already checked to be http(s).
   function goBackToSaathi() {
     const url = saathiReturnUrlRef.current
-    if (!url) return
+    if (!url || isLeavingToSaathiRef.current) return
+    isLeavingToSaathiRef.current = true
     stopAllAudio()
-    window.location.assign(url)
+    leaveChatTo(url)
   }
 
   const handleDownloadStop = () => {

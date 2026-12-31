@@ -9,7 +9,8 @@ const DEDICATED_LANDING_PAGES = {
   [sessionFlowName.YLC]: ROUTES.SHIKSHALOKAM_YLC_HOME_PAGE,
 }
 
-function getLandingPath(flow) {
+// The language selection page for a flow.
+export function getLandingPath(flow) {
   if (DEDICATED_LANDING_PAGES[flow]) return DEDICATED_LANDING_PAGES[flow]
   if (flow) return `${ROUTES.SHIKSHAGRAHA_REPOSITORY}?${new URLSearchParams({ [URL_PARAMS.FLOW]: flow })}`
   return ROUTES.SHIKSHAGRAHA_REPOSITORY
